@@ -41,7 +41,7 @@ Browser -> USB serial commands -> UNO
   RESET / SILENCE
 ```
 
-The five-minute timer and physical alarm execute on the Arduino. USB disconnection, browser tab suspension, laptop sleep or dashboard reload do not stop the board's alarm logic while the Arduino remains powered.
+The five-minute timer and physical alarm execute on the Arduino. Browser tab suspension or dashboard reload do not stop the board's alarm logic. **Power warning:** if the UNO is powered only by the computer's USB port, unplugging the cable or laptop USB power management can switch the board off. To keep the alarm running independently of the computer, power the UNO from a suitable regulated external 5V supply (with correct grounding) while using USB for data, or use an appropriate power arrangement for the board.
 
 ## 4. Upload and test
 
