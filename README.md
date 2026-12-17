@@ -36,6 +36,14 @@ Serial baud rate: **115200**.
 GitHub Pages URL (after enabling Pages in Settings → Pages):
 https://lakindusathsara44-bit.github.io/Silent-Classroom-Hardware-Monitor/
 
+## Code map and I/O documentation
+
+The source files contain detailed comments explaining the purpose of each major input, output, serial command, DOM control, and processing step:
+
+- `index.html`: browser controls, Web Serial connection handshake, incoming serial parsing, outgoing serial commands, dashboard outputs, graph and browser alert.
+- `firmware/SilentClassroomUNO.ino`: A0 sensor input, ADC sampling, smoothing filter, threshold/hysteresis logic, USB serial command input and telemetry output.
+- `docs/WIRING.md`: physical pin mapping and the complete browser ↔ USB ↔ Arduino data path.
+
 ## Serial protocol
 - `SCI,<value>` — filtered peak-to-peak microphone ADC level.
 - `STATE,<0|1>` — threshold state.
