@@ -1,181 +1,294 @@
 /*
- * SILENT CLASSROOM INDICATOR — FULLY ANNOTATED FIRMWARE
- * Board: Arduino UNO (ATmega328P)
- * Sensor: MAX4466 microphone amplifier module
+ * SILENT CLASSROOM INDICATOR — AUTONOMOUS ARDUINO FIRMWARE
+ * Board: Arduino UNO (ATmega328P), microphone: MAX4466.
  *
- * PHYSICAL INPUT:
- *   MAX4466 OUT -> A0. analogRead(A0) returns a 10-bit ADC value (0..1023).
- *   MAX4466 VCC -> 5V and GND -> GND.
+ * INPUTS:
+ *   MAX4466 VCC -> 5V, GND -> GND, OUT -> A0 (analog microphone signal).
+ *   Browser commands over USB serial at 115200 baud:
+ *     MODE,WEB | MODE,FIXED | TH,<1..1023> | RESET | SILENCE
  *
- * USB SERIAL CONNECTION:
- *   UNO USB port <-> computer USB data cable <-> browser Web Serial API.
- *   Serial.begin(115200) MUST match port.open({ baudRate: 115200 }) in index.html.
+ * OUTPUTS:
+ *   USB serial telemetry: SCI,<ADC>, STATE,0/1, TIMER,<seconds>,
+ *   ALARM,0/1, CFG,<mode>,<threshold>, ACK,<command>,<value>.
+ *   Physical LEDs: green D5, yellow D6, red D7 (each through its own resistor).
+ *   Physical active buzzer: D8 through a suitable transistor driver.
  *
- * BOARD -> WEB OUTPUTS (each line ends with newline):
- *   SCI,<filtered peak-to-peak ADC counts>  : numeric microphone signal.
- *   STATE,0 or STATE,1                      : threshold decision (quiet/noisy).
+ * SAFETY ARCHITECTURE:
+ *   The 5-minute timer, 1.5-second silence grace period and physical alarm
+ *   run here using millis(). They do NOT depend on the browser, USB cable,
+ *   laptop power state, browser tab visibility, or requestAnimationFrame.
  *
- * WEB -> BOARD INPUT COMMANDS (newline terminated):
- *   MODE,FIXED : use FIXED_THRESHOLD from this sketch.
- *   MODE,WEB   : use the threshold received in TH,<value>.
- *   TH,<value> : set websiteThreshold (valid range 1..1023).
+ *   The alarm is latched until a sustained quiet period resets the episode,
+ *   or the operator sends SILENCE. Automatic buzzer timeout is 300 seconds;
+ *   the red LED remains on to show that the alert occurred until reset/silence.
  *
- * IMPORTANT OUTPUT LIMITATION:
- *   This sketch does NOT configure or drive external LEDs or a physical buzzer.
- *   The green/yellow/red indicators and alert sound are produced by index.html
- *   in the computer browser. The UNO's outputs in this version are serial text.
- *   ADC counts are relative electrical readings, not calibrated dB or SPL.
+ * NOTE: ADC counts are relative readings, not calibrated dB/SPL.
  */
-#include <string.h>  // strcmp() and strncmp(): compare incoming serial command text.
-#include <stdlib.h>  // atoi(): convert the numeric part of a TH,<value> command.
+#include <string.h>
+#include <stdlib.h>
 
-const byte MIC_PIN = A0;                 // ANALOG INPUT: MAX4466 OUT signal is wired to UNO analog pin A0.
-const unsigned int SAMPLE_COUNT = 180;   // Number of ADC samples collected for each measurement window.
-const unsigned int SAMPLE_GAP_US = 60;   // Delay between ADC samples, in microseconds.
-const float ATTACK_TIME_MS = 70.0;       // Faster filter response when sound level rises.
-const float RELEASE_TIME_MS = 650.0;     // Slower filter response when sound level falls.
-const int FIXED_THRESHOLD = 50;          // ADC-count threshold used when MODE,FIXED is selected.
-const int HYSTERESIS = 6;                // Release threshold is activeThreshold - 6 to prevent rapid state flicker.
+const byte MIC_PIN = A0;                 // INPUT: MAX4466 analog output.
+const byte GREEN_LED_PIN = 5;             // OUTPUT: normal/quiet indicator (use series resistor).
+const byte YELLOW_LED_PIN = 6;            // OUTPUT: high-noise warning indicator (use series resistor).
+const byte RED_LED_PIN = 7;               // OUTPUT: latched alert indicator (use series resistor).
+const byte BUZZER_PIN = 8;                // OUTPUT: active buzzer via transistor driver.
 
-float filteredLevel = 0.0;               // Smoothed peak-to-peak ADC value sent to the browser as SCI.
-bool filterInitialized = false;         // Tracks whether the filter has received its first valid sample window.
-unsigned long previousSampleTime = 0;    // Previous measurement timestamp from millis().
-bool webMode = false;                    // false = fixed sketch threshold; true = browser-provided threshold.
-bool noiseDetected = false;              // Current binary threshold state sent to browser as STATE,0/1.
-int websiteThreshold = 50;               // Threshold received from the webpage; default is 50 ADC counts.
-char commandBuffer[32];                  // INPUT BUFFER: stores one incoming browser command.
-byte commandIndex = 0;                   // Current write position inside commandBuffer.
+const unsigned int SAMPLE_COUNT = 180;    // ADC samples per measurement window.
+const unsigned int SAMPLE_GAP_US = 60;    // Delay between successive analog readings.
+const float ATTACK_TIME_MS = 70.0;        // Filter responds quickly when noise increases.
+const float RELEASE_TIME_MS = 650.0;      // Filter decays more slowly when noise decreases.
+const int FIXED_THRESHOLD = 50;           // Firmware threshold in FIXED mode.
+const int HYSTERESIS = 6;                 // Prevents rapid state switching near threshold.
+const unsigned long SILENCE_GRACE_MS = 1500UL; // Quiet must persist this long to reset episode.
+const unsigned long QUALIFY_MS = 300000UL;     // Five minutes of sustained noisy episode.
+const unsigned long BUZZER_MAX_MS = 300000UL;  // Buzzer auto-off after five minutes.
+
+float filteredLevel = 0.0;
+bool filterInitialized = false;
+unsigned long previousSampleTime = 0;
+bool webMode = false;
+int websiteThreshold = 50;
+bool noiseDetected = false;
+bool episodeActive = false;
+bool alarmLatched = false;
+bool buzzerMuted = false;
+unsigned long noisyStartMs = 0;
+unsigned long lastLoudMs = 0;
+unsigned long alarmStartMs = 0;
+unsigned long lastTelemetryMs = 0;
+unsigned long lastTimerReportMs = 0;
+bool lastReportedAlarm = false;
+char commandBuffer[32];
+byte commandIndex = 0;
+
+int activeThreshold() {
+  // MODE selection determines which threshold is authoritative.
+  return webMode ? websiteThreshold : FIXED_THRESHOLD;
+}
+
+void setOutputs(bool warning, bool alarm, bool normal) {
+  // Physical LED outputs: exactly one visual state is selected at a time.
+  digitalWrite(GREEN_LED_PIN, normal ? HIGH : LOW);
+  digitalWrite(YELLOW_LED_PIN, warning ? HIGH : LOW);
+  digitalWrite(RED_LED_PIN, alarm ? HIGH : LOW);
+
+  // Physical active buzzer is controlled separately from the red alert LED.
+  // This allows the buzzer to auto-mute while the red LED remains latched.
+  const bool buzzerOn = alarmLatched && !buzzerMuted &&
+    (millis() - alarmStartMs < BUZZER_MAX_MS);
+  digitalWrite(BUZZER_PIN, buzzerOn ? HIGH : LOW);
+}
+
+void sendConfiguration() {
+  // BOARD -> WEBSITE: tell dashboard the actual mode and effective ADC threshold.
+  Serial.print(F("CFG,"));
+  Serial.print(webMode ? F("WEB,") : F("FIXED,"));
+  Serial.println(activeThreshold());
+}
+
+void sendAlarmState(bool force = false) {
+  // BOARD -> WEBSITE: send ALARM only when state changes, unless force=true.
+  if (force || alarmLatched != lastReportedAlarm) {
+    Serial.print(F("ALARM,"));
+    Serial.println(alarmLatched ? 1 : 0);
+    lastReportedAlarm = alarmLatched;
+  }
+}
+
+void acknowledge(const char* command, const char* value) {
+  // BOARD -> WEBSITE: explicit confirmation so UI can show pending/confirmed state.
+  Serial.print(F("ACK,"));
+  Serial.print(command);
+  Serial.print(',');
+  Serial.println(value);
+}
+
+void resetEpisode() {
+  // Reset the current high-noise episode after sustained quiet or RESET command.
+  episodeActive = false;
+  noiseDetected = false;
+  alarmLatched = false;
+  buzzerMuted = false;
+  noisyStartMs = 0;
+  lastLoudMs = 0;
+  alarmStartMs = 0;
+  setOutputs(false, false, true);
+  sendAlarmState(true);
+}
+
+void activateAlarm() {
+  // Start the physical alert once the high-noise episode reaches five minutes.
+  if (alarmLatched) return;
+  alarmLatched = true;
+  buzzerMuted = false;
+  alarmStartMs = millis();
+  setOutputs(false, true, false);
+  sendAlarmState(true);
+}
+
+void processCommand(char* command) {
+  // Browser -> UNO command parser. All commands arrive as newline-terminated text.
+  if (strcmp(command, "MODE,FIXED") == 0) {
+    webMode = false;
+    noiseDetected = false;
+    acknowledge("MODE", "FIXED");
+    sendConfiguration();
+  } else if (strcmp(command, "MODE,WEB") == 0) {
+    webMode = true;
+    noiseDetected = false;
+    acknowledge("MODE", "WEB");
+    sendConfiguration();
+  } else if (strncmp(command, "TH,", 3) == 0) {
+    const int value = atoi(command + 3);
+    if (value >= 1 && value <= 1023) {
+      websiteThreshold = value;
+      char valueText[8];
+      itoa(websiteThreshold, valueText, 10);
+      acknowledge("TH", valueText);
+      sendConfiguration();
+    } else {
+      acknowledge("ERROR", "TH_RANGE_1_TO_1023");
+    }
+  } else if (strcmp(command, "RESET") == 0) {
+    resetEpisode();
+    acknowledge("RESET", "OK");
+  } else if (strcmp(command, "SILENCE") == 0) {
+    // Operator mutes buzzer and clears the latched alert; monitoring continues.
+    alarmLatched = false;
+    buzzerMuted = true;
+    alarmStartMs = 0;
+    setOutputs(noiseDetected, false, !noiseDetected);
+    sendAlarmState(true);
+    acknowledge("SILENCE", "OK");
+  } else {
+    acknowledge("ERROR", "UNKNOWN_COMMAND");
+  }
+}
 
 void readSerialCommands() {
-  // USB SERIAL INPUT: Serial.available() reports how many received bytes are waiting.
+  // USB SERIAL INPUT: collect bytes without blocking microphone sampling for long.
   while (Serial.available() > 0) {
-    // Read exactly one incoming byte from the computer/browser USB serial stream.
     const char incoming = (char)Serial.read();
-
-    // The browser appends newline to each command; CR is also accepted for compatibility.
     if (incoming == '\n' || incoming == '\r') {
-      // Ignore empty lines; process only when at least one command character was received.
       if (commandIndex > 0) {
-        // Add the C-string terminator so strcmp/strncmp can safely inspect the command.
         commandBuffer[commandIndex] = '\0';
-
-        // INPUT COMMAND: MODE,FIXED tells firmware to use FIXED_THRESHOLD below.
-        if (strcmp(commandBuffer, "MODE,FIXED") == 0) {
-          webMode = false;       // Switch threshold source from browser value to sketch constant.
-          noiseDetected = false; // Clear previous state after changing threshold mode.
-        }
-        // INPUT COMMAND: MODE,WEB tells firmware to use websiteThreshold.
-        else if (strcmp(commandBuffer, "MODE,WEB") == 0) {
-          webMode = true;        // Enable the browser-controlled threshold.
-          noiseDetected = false; // Clear previous state so it is recalculated using new mode.
-        }
-        // INPUT COMMAND: TH,<number>; strncmp checks only the "TH," prefix.
-        else if (strncmp(commandBuffer, "TH,", 3) == 0) {
-          // Convert characters after "TH," into an integer ADC threshold.
-          const int value = atoi(commandBuffer + 3);
-
-          // Validate before accepting: UNO ADC threshold must be from 1 through 1023.
-          if (value >= 1 && value <= 1023) websiteThreshold = value;
-        }
-
-        // Reset command buffer position for the next newline-terminated command.
+        processCommand(commandBuffer);
         commandIndex = 0;
       }
-    }
-    // If this is not a newline, append the byte only while there is buffer space.
-    else if (commandIndex < sizeof(commandBuffer) - 1) {
+    } else if (commandIndex < sizeof(commandBuffer) - 1) {
       commandBuffer[commandIndex++] = incoming;
+    } else {
+      // Overlong command: discard it safely and wait for the next line ending.
+      commandIndex = 0;
     }
-    // If buffer is full, extra bytes are ignored until newline resets the buffer.
   }
 }
 
 void setup() {
-  // USB SERIAL OUTPUT/INPUT INITIALIZATION:
-  // Starts the serial link at 115200 bits per second. The website must use the same rate.
+  // Configure all physical indicator/alarm pins as digital outputs.
+  pinMode(GREEN_LED_PIN, OUTPUT);
+  pinMode(YELLOW_LED_PIN, OUTPUT);
+  pinMode(RED_LED_PIN, OUTPUT);
+  pinMode(BUZZER_PIN, OUTPUT);
+
+  // Microphone signal is sampled as an analog input.
+  pinMode(MIC_PIN, INPUT);
+
+  // USB serial connection must match Web Serial's baudRate: 115200.
   Serial.begin(115200);
 
-  // HARDWARE INPUT CONFIGURATION:
-  // A0 is used as an analog input for the MAX4466 OUT voltage.
-  pinMode(MIC_PIN, INPUT);
+  // Safe power-on state: green indicator on, warning/alarm outputs off.
+  setOutputs(false, false, true);
+  sendConfiguration();
+  Serial.println(F("ALARM,0"));
+  Serial.println(F("STATE,0"));
+  Serial.println(F("TIMER,0"));
 }
 
 void loop() {
-  // Read any commands sent from the website before measuring the microphone.
+  // Receive and process any browser commands.
   readSerialCommands();
 
-  // Initialize this sample window's minimum and maximum ADC values.
-  int signalMin = 1023; // Lowest possible 10-bit ADC value.
-  int signalMax = 0;    // Highest possible 10-bit ADC value.
-
-  // SENSOR INPUT LOOP: collect SAMPLE_COUNT readings from analog pin A0.
+  // Measure microphone peak-to-peak amplitude across one sampling window.
+  int signalMin = 1023;
+  int signalMax = 0;
   for (unsigned int i = 0; i < SAMPLE_COUNT; i++) {
-    // Read instantaneous microphone module output voltage as an ADC count (0..1023).
     const int sampleValue = analogRead(MIC_PIN);
-
-    // Track the smallest reading in this sample window.
     if (sampleValue < signalMin) signalMin = sampleValue;
-
-    // Track the largest reading in this sample window.
     if (sampleValue > signalMax) signalMax = sampleValue;
-
-    // Wait before the next reading to space samples out.
     delayMicroseconds(SAMPLE_GAP_US);
   }
-
-  // Peak-to-peak amplitude = highest ADC reading minus lowest ADC reading in this window.
   const int peakToPeak = signalMax - signalMin;
-
-  // Capture current Arduino uptime in milliseconds for time-based filter calculations.
   const unsigned long now = millis();
 
-  // Initialize filter directly from the first measured sample window.
+  // Initialize the smoothing filter from the first valid measurement.
   if (!filterInitialized) {
-    filteredLevel = (float)peakToPeak; // First filtered result equals first raw peak-to-peak result.
-    previousSampleTime = now;          // Save time so the next filter step has an elapsed interval.
-    filterInitialized = true;          // Mark filter as initialized.
+    filteredLevel = (float)peakToPeak;
+    previousSampleTime = now;
+    filterInitialized = true;
   } else {
-    // Calculate elapsed milliseconds since the previous sample window.
     float elapsedMs = (float)(now - previousSampleTime);
-    previousSampleTime = now; // Update timestamp for the next loop iteration.
-
-    // Limit elapsed time to avoid a very large filter jump after a pause.
+    previousSampleTime = now;
     if (elapsedMs > 250.0) elapsedMs = 250.0;
-
-    // Use fast attack when the signal rises, slow release when it falls.
     const float timeConstant = ((float)peakToPeak > filteredLevel)
       ? ATTACK_TIME_MS : RELEASE_TIME_MS;
-
-    // Exponential smoothing coefficient based on elapsed time and selected time constant.
     const float alpha = elapsedMs / (timeConstant + elapsedMs);
-
-    // Move filteredLevel partway toward the latest peak-to-peak measurement.
     filteredLevel += ((float)peakToPeak - filteredLevel) * alpha;
   }
 
-  // Select the threshold source according to the last MODE command.
-  const int activeThreshold = webMode ? websiteThreshold : FIXED_THRESHOLD;
-
-  // NOISE STATE INPUT LOGIC:
-  // Enter noisy state when filtered microphone amplitude reaches/exceeds threshold.
-  if (!noiseDetected && filteredLevel >= activeThreshold) {
+  // Apply threshold and hysteresis to prevent noisy state flicker.
+  const int threshold = activeThreshold();
+  if (!noiseDetected && filteredLevel >= threshold) {
     noiseDetected = true;
-  }
-  // Leave noisy state only after falling below threshold minus hysteresis.
-  else if (noiseDetected && filteredLevel < (activeThreshold - HYSTERESIS)) {
+  } else if (noiseDetected && filteredLevel < (threshold - HYSTERESIS)) {
     noiseDetected = false;
   }
 
-  // BOARD -> WEBSITE OUTPUT #1:
-  // "SCI," identifies the following integer as the filtered microphone ADC level.
-  Serial.print(F("SCI,"));
-  Serial.println((int)(filteredLevel + 0.5f)); // println appends newline for browser line parsing.
+  // Start/refresh the noisy episode when sound is above threshold.
+  if (noiseDetected) {
+    if (!episodeActive) {
+      episodeActive = true;
+      noisyStartMs = now;
+    }
+    lastLoudMs = now;
+  }
 
-  // BOARD -> WEBSITE OUTPUT #2:
-  // "STATE,1" means threshold exceeded; "STATE,0" means below release threshold.
-  Serial.print(F("STATE,"));
-  Serial.println(noiseDetected ? 1 : 0); // Send binary state and newline to the Web Serial reader.
+  // A brief dip pauses elapsed noisy time; sustained quiet resets the episode.
+  if (episodeActive && (now - lastLoudMs >= SILENCE_GRACE_MS)) {
+    resetEpisode();
+  }
 
-  // Small loop delay; the sensor sampling and serial transmission repeat continuously.
-  delay(8);
+  // The independent Arduino timer triggers the physical alarm after 300 seconds.
+  if (episodeActive && !alarmLatched && (now - noisyStartMs >= QUALIFY_MS)) {
+    activateAlarm();
+  }
+
+  // The buzzer has a maximum on-time; red LED remains latched until reset/silence.
+  if (alarmLatched && !buzzerMuted && (now - alarmStartMs >= BUZZER_MAX_MS)) {
+    buzzerMuted = true;
+  }
+
+  // Update physical LEDs and buzzer from the current Arduino-owned state.
+  const bool warning = episodeActive && !alarmLatched;
+  setOutputs(warning, alarmLatched, !episodeActive && !alarmLatched);
+
+  // BOARD -> WEBSITE live microphone signal and binary threshold state.
+  if (now - lastTelemetryMs >= 50UL) {
+    Serial.print(F("SCI,"));
+    Serial.println((int)(filteredLevel + 0.5f));
+    Serial.print(F("STATE,"));
+    Serial.println(noiseDetected ? 1 : 0);
+    lastTelemetryMs = now;
+  }
+
+  // BOARD -> WEBSITE timer telemetry once per second, independent of browser clock.
+  if (now - lastTimerReportMs >= 1000UL) {
+    const unsigned long elapsed = episodeActive ? (now - noisyStartMs) / 1000UL : 0UL;
+    Serial.print(F("TIMER,"));
+    Serial.println(elapsed);
+    lastTimerReportMs = now;
+  }
+
+  // Keep browser aware if the buzzer auto-muted but the red alert remains latched.
+  sendAlarmState();
 }
