@@ -23,7 +23,11 @@ body{margin:0;background:#030405;color:var(--hm-text);font-family:Arial,Helvetic
 .hm-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(285px,.85fr);gap:14px;margin-top:16px}
 .hm-card{min-width:0;padding:18px;border:1px solid var(--hm-line);border-radius:13px;background:#090b0d;box-shadow:none}
 .hm-card h2{font-size:15px;margin:0 0 14px}
-.hm-chart{background:#050607;border:1px solid #20272d;border-radius:10px;overflow:hidden}
+.hm-chart{background:#020806;border:1px solid #24413a;border-radius:10px;overflow:hidden}
+.hm-scope{background:radial-gradient(ellipse at center,#07130f 0%,#020806 78%);box-shadow:inset 0 0 24px #071d16,0 0 0 1px #0c1713}
+.hm-scope-head,.hm-scope-foot{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 11px;color:#8ca99a;font:9px "DM Mono",monospace;letter-spacing:.7px;background:#050d09}
+.hm-scope-head{border-bottom:1px solid #183128}.hm-scope-head span:first-child{color:#72f4c2}.hm-scope-head i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#72f4c2;box-shadow:0 0 8px #72f4c2}
+.hm-scope-foot{border-top:1px solid #183128;color:#6f8f80}
 #hmWave{display:block;width:100%;height:270px}
 .hm-legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--hm-muted);font-size:9px;margin-top:9px}
 .hm-key{display:inline-flex;align-items:center;gap:6px}.hm-dot{width:8px;height:8px;border-radius:50%}
@@ -77,8 +81,8 @@ body{margin:0;background:#030405;color:var(--hm-text);font-family:Arial,Helvetic
 
 <div class="hm-grid">
 <section class="hm-card">
-<h2>Live microphone signal</h2>
-<div class="hm-chart"><canvas id="hmWave" aria-label="Live microphone amplitude history"></canvas></div>
+<h2>Digital oscilloscope · CH1</h2>
+<div class="hm-chart hm-scope"><div class="hm-scope-head"><span><i></i> CH1 · LIVE INPUT</span><span id="hmScopeReadout">ADC 0 · 0.0 ms/div</span></div><canvas id="hmWave" aria-label="Live oscilloscope trace of real Arduino microphone ADC readings"></canvas><div class="hm-scope-foot"><span>DC COUPLING</span><span>10 DIV · AUTO SWEEP</span><span>0–1023 ADC</span></div></div>
 <div class="hm-legend"><span class="hm-key"><i class="hm-dot" style="background:var(--hm-cyan)"></i>Filtered analog ADC signal</span><span class="hm-key"><i class="hm-dot" style="background:var(--hm-yellow)"></i>Arduino ADC threshold</span></div>
 <div class="hm-control">
 <label for="hmSensitivity"><span>INPUT SENSITIVITY / FULL-SCALE RANGE</span><b id="hmSensitivityValue">250 ADC counts</b></label>
@@ -403,19 +407,41 @@ function draw(){
  if(!ctx)return;
  const w=canvas.clientWidth,hc=canvas.clientHeight;
  if(!w||!hc)return;
- ctx.clearRect(0,0,w,hc);ctx.strokeStyle='#20272d';ctx.lineWidth=1;
- for(let y=25;y<hc;y+=35){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}
- // Signal and threshold both use the same 0..1023 ADC scale.
- if(boardMode==='WEB'||boardMode==='FIXED'){
-  const ty=hc-12-(displayedThreshold()/1023)*(hc-28);
-  ctx.setLineDash([6,6]);ctx.strokeStyle='#ffd34d';ctx.beginPath();ctx.moveTo(0,ty);ctx.lineTo(w,ty);ctx.stroke();ctx.setLineDash([]);
-  ctx.fillStyle='#ffe19a';ctx.font='10px Arial';
-  ctx.fillText((boardMode==='FIXED'?'FIRMWARE':'ARDUINO')+' THRESHOLD · '+displayedThreshold()+' ADC',9,Math.max(14,ty-7));
+ ctx.clearRect(0,0,w,hc);
+ // Oscilloscope plot area leaves room for calibrated ADC labels.
+ const left=48,right=12,top=18,bottom=25,pw=Math.max(1,w-left-right),ph=Math.max(1,hc-top-bottom);
+ const yFor=v=>top+ph-(Math.max(0,Math.min(1023,v))/1023)*ph;
+ const xFor=i=>left+(i/(hist.length-1))*pw;
+ // Fine divisions (five subdivisions per major division).
+ ctx.lineWidth=1;
+ for(let i=0;i<=50;i++){
+  const x=left+(i/50)*pw;ctx.beginPath();ctx.strokeStyle=i%5===0?'#28513f':'#10271e';ctx.moveTo(x,top);ctx.lineTo(x,top+ph);ctx.stroke();
  }
- ctx.beginPath();ctx.lineWidth=2.4;ctx.strokeStyle='#50d9ed';
- hist.forEach((v,i)=>{const x=i/(hist.length-1)*w,y=hc-12-(v/1023)*(hc-28);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)});
- ctx.stroke();
-}
+ for(let i=0;i<=40;i++){
+  const y=top+(i/40)*ph;ctx.beginPath();ctx.strokeStyle=i%5===0?'#28513f':'#10271e';ctx.moveTo(left,y);ctx.lineTo(left+pw,y);ctx.stroke();
+ }
+ // ADC axis labels and time divisions.
+ ctx.fillStyle='#83a995';ctx.font='9px monospace';ctx.textAlign='right';ctx.textBaseline='middle';
+ [1023,768,512,256,0].forEach(v=>ctx.fillText(String(v),left-7,yFor(v)));
+ ctx.textAlign='center';ctx.textBaseline='top';
+ for(let i=0;i<=10;i+=2)ctx.fillText(String(i),left+(i/10)*pw,top+ph+5);
+ // Center reference line makes the ADC mid-scale easy to read.
+ ctx.strokeStyle='#47735d';ctx.setLineDash([2,5]);ctx.beginPath();ctx.moveTo(left,yFor(512));ctx.lineTo(left+pw,yFor(512));ctx.stroke();ctx.setLineDash([]);
+ // Arduino threshold / trigger reference, in the same ADC coordinate system.
+ if(boardMode==='WEB'||boardMode==='FIXED'){
+  const ty=yFor(displayedThreshold());
+  ctx.save();ctx.strokeStyle='#ffd34d';ctx.lineWidth=1.5;ctx.setLineDash([7,5]);ctx.beginPath();ctx.moveTo(left,ty);ctx.lineTo(left+pw,ty);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle='#ffe19a';ctx.font='9px monospace';ctx.textAlign='left';ctx.textBaseline='bottom';
+  ctx.fillText('TRIG '+displayedThreshold()+' ADC',left+5,Math.max(top+10,ty-3));ctx.restore();
+ }
+ // Actual received samples: glow pass followed by a sharp phosphor trace.
+ ctx.save();ctx.beginPath();hist.forEach((v,i)=>{const x=xFor(i),y=yFor(v);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)});
+ ctx.lineJoin='round';ctx.lineCap='round';ctx.strokeStyle='#3fffc1';ctx.lineWidth=6;ctx.shadowColor='#36ffc0';ctx.shadowBlur=12;ctx.stroke();
+ ctx.shadowBlur=0;ctx.strokeStyle='#baffdf';ctx.lineWidth=1.7;ctx.stroke();
+ // Bright live-sample phosphor dot.
+ const lastX=xFor(hist.length-1),lastY=yFor(hist[hist.length-1]);ctx.fillStyle='#d5ffea';ctx.shadowColor='#45ffc5';ctx.shadowBlur=10;ctx.beginPath();ctx.arc(lastX,lastY,2.6,0,Math.PI*2);ctx.fill();ctx.restore();
+ $('hmScopeReadout').textContent='ADC '+raw+' · LIVE';
+ }
 if(!supported)setConnection(false,'SERIAL ACCESS UNAVAILABLE','USB Serial requires desktop Chrome/Edge over HTTPS or localhost.');
 $('hmSensitivityValue').textContent=fullScale()+' ADC counts';
 $('hmThresholdValue').textContent=threshold()+' ADC';
