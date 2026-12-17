@@ -1,55 +1,82 @@
-# Silent Classroom Hardware Monitor — Arduino UNO
+# Silent Classroom Hardware Monitor — Autonomous Arduino UNO
 
-Standalone browser dashboard and Arduino UNO firmware for reading a MAX4466 microphone module over USB serial.
+A browser dashboard plus autonomous Arduino UNO firmware for a MAX4466 microphone classroom noise monitor.
+
+## What runs where
+
+**Arduino UNO (safety-critical, autonomous):**
+- Reads the MAX4466 analog signal on A0.
+- Filters the peak-to-peak ADC reading.
+- Applies threshold and hysteresis.
+- Runs the 5-minute noisy-episode timer using `millis()`.
+- Applies the 1.5-second quiet grace period.
+- Drives physical green/yellow/red LEDs and an active buzzer.
+- Continues working if the USB cable is disconnected or the browser/laptop is unavailable, provided the board remains powered.
+
+**Browser dashboard (monitoring only):**
+- Shows live microphone graph, ADC level, board state and board-owned timer.
+- Sends threshold mode and threshold commands to Arduino.
+- Shows firmware configuration and command acknowledgements.
+- Can optionally mirror the alarm sound through Web Audio; this is not the primary alarm.
 
 ## Hardware
+
 - Arduino UNO
-- MAX4466 microphone amplifier module
+- MAX4466 microphone module
+- 3 LEDs (green, yellow, red) with individual 220–330 Ω resistors
+- Active buzzer
+- NPN transistor driver (e.g. BC547) and suitable base resistor for the buzzer
 - USB data cable
-- Computer with a Chromium-based browser that supports Web Serial (Google Chrome or Microsoft Edge recommended)
+- Desktop Chrome or Microsoft Edge for Web Serial
 
 ## Wiring
-| MAX4466 | Arduino UNO |
-|---|---|
-| VCC | 5V |
-| GND | GND |
-| OUT | A0 |
 
-Use a USB data cable, not a charge-only cable.
+See [docs/WIRING.md](docs/WIRING.md) for the full pin-by-pin guide and safe buzzer driver circuit.
+
+| Component | UNO pin |
+|---|---|
+| MAX4466 OUT | A0 |
+| Green LED | D5 |
+| Yellow LED | D6 |
+| Red LED | D7 |
+| Buzzer transistor control | D8 |
+| MAX4466 VCC / GND | 5V / GND |
+
+Do not connect a high-current buzzer directly to an UNO GPIO pin. Check the actual buzzer voltage/current and transistor pinout.
 
 ## Upload firmware
-1. Open `firmware/SilentClassroomUNO.ino` in Arduino IDE.
-2. Select **Arduino Uno** and the correct COM/serial port.
-3. Upload the sketch.
-4. Close Arduino IDE Serial Monitor if it has the port open.
-5. Open the Hardware Monitor over HTTPS or localhost in Chrome/Edge.
+
+1. Wire the circuit with power disconnected.
+2. Open `firmware/SilentClassroomUNO.ino` in Arduino IDE.
+3. Select Arduino Uno and the correct serial port.
+4. Upload the sketch.
+5. Open the dashboard over HTTPS or localhost in desktop Chrome/Edge.
 6. Press **CONNECT ARDUINO** and select the UNO port.
 
 Serial baud rate: **115200**.
 
-## Run the dashboard
-- Open `index.html` locally from a secure localhost server or publish the repository with GitHub Pages.
-- Enable browser alert sound using **ENABLE ALERT SOUND**.
-- Use **CALIBRATE QUIET ROOM** in a quiet environment.
-- Choose website-adjustable threshold or fixed firmware threshold.
-
-GitHub Pages URL (after enabling Pages in Settings → Pages):
-https://lakindusathsara44-bit.github.io/Silent-Classroom-Hardware-Monitor/
-
-## Code map and I/O documentation
-
-The source files contain detailed comments explaining the purpose of each major input, output, serial command, DOM control, and processing step:
-
-- `index.html`: browser controls, Web Serial connection handshake, incoming serial parsing, outgoing serial commands, dashboard outputs, graph and browser alert.
-- `firmware/SilentClassroomUNO.ino`: A0 sensor input, ADC sampling, smoothing filter, threshold/hysteresis logic, USB serial command input and telemetry output.
-- `docs/WIRING.md`: physical pin mapping and the complete browser ↔ USB ↔ Arduino data path.
-
 ## Serial protocol
-- `SCI,<value>` — filtered peak-to-peak microphone ADC level.
-- `STATE,<0|1>` — threshold state.
-- Browser-to-Arduino commands: `MODE,FIXED`, `MODE,WEB`, and `TH,<value>`.
 
-## Important hardware limitation
-The current UNO sketch reads the MAX4466 module and streams measurements/state over USB serial. The dashboard's green/yellow/red indicators, five-minute qualification timer, alert timer, and buzzer sound are rendered by the browser. This version does **not** drive external physical LEDs or a physical buzzer from Arduino pins. Those require an additional output circuit and firmware implementation.
+| Direction | Message | Purpose |
+|---|---|---|
+| UNO → browser | `SCI,<value>` | Filtered microphone ADC reading |
+| UNO → browser | `STATE,0/1` | Threshold state |
+| UNO → browser | `TIMER,<seconds>` | Board-owned noisy timer |
+| UNO → browser | `ALARM,0/1` | Physical alarm state |
+| UNO → browser | `CFG,<mode>,<threshold>` | Active firmware configuration |
+| UNO → browser | `ACK,<command>,<value>` | Command acknowledgement |
+| Browser → UNO | `MODE,WEB/FIXED` | Threshold source |
+| Browser → UNO | `TH,<value>` | Website threshold |
+| Browser → UNO | `RESET` / `SILENCE` | Operator controls |
 
-Web Serial is generally supported by desktop Chromium browsers over HTTPS or localhost. It is not generally available in Android browsers or Firefox/Safari. A physical board test is required to verify the actual microphone and USB connection.
+## Alarm behavior
+
+- Sound above threshold starts the noisy episode.
+- A short dip pauses the episode; if quiet persists for 1.5 seconds, the episode resets.
+- After 300 seconds in the episode, the Arduino activates the red LED and physical buzzer.
+- The buzzer automatically mutes after 300 seconds; red LED stays latched until quiet reset or operator silence.
+- Browser timer, page visibility and USB connection do not control this timing.
+
+## Important
+
+ADC counts are relative values, not calibrated dB/SPL. Test the microphone position and select a suitable threshold for the room. Hardware must be physically tested before classroom use.
