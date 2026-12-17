@@ -62,7 +62,7 @@ Serial baud rate: **115200**.
 | UNO → browser | `SCI,<value>` | Filtered microphone ADC reading |
 | UNO → browser | `STATE,0/1` | Threshold state |
 | UNO → browser | `TIMER,<seconds>` | Board-owned noisy timer |
-| UNO → browser | `ALARM,0/1` | Physical alarm state |
+| UNO → browser | `ALARM,0/1` | Physical alarm state |\n| UNO → browser | `BUZZER,0/1` | Actual buzzer output / auto-mute state |
 | UNO → browser | `CFG,<mode>,<threshold>` | Active firmware configuration |
 | UNO → browser | `ACK,<command>,<value>` | Command acknowledgement |
 | Browser → UNO | `MODE,WEB/FIXED` | Threshold source |
