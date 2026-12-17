@@ -258,7 +258,7 @@ function startTone(){
  };
  pulse();pulseTimer=setInterval(pulse,300);
 }
-function syncOptionalBrowserTone(){if(boardAlarm){if(audioContext&&audioContext.state==='running'&&!oscillator)startTone()}else stopTone()}
+function syncOptionalBrowserTone(){if(boardBuzzer){if(audioContext&&audioContext.state==='running'&&!oscillator)startTone()}else stopTone()}
 function parseLine(line){
  const clean=line.trim();let m;
  if((m=clean.match(/^SCI\s*,\s*(\d{1,4})\s*$/i))){
@@ -335,7 +335,7 @@ async function connect(){
  }
 }
 async function handleUnexpectedDisconnect(){
- keepReading=false;stopTone();boardAlarm=false;
+ keepReading=false;stopTone();
  try{if(writer){writer.releaseLock();writer=null}}catch(e){}
  try{if(pipeClosed)await pipeClosed}catch(e){}
  try{if(port)await port.close()}catch(e){}
