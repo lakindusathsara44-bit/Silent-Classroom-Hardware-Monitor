@@ -48,9 +48,6 @@ body{margin:0;background:#030405;color:var(--hm-text);font-family:Arial,Helvetic
 .hm-control{margin-top:15px;padding-top:13px;border-top:1px solid #20272d}
 .hm-control label{display:flex;justify-content:space-between;gap:8px;color:var(--hm-muted);font-size:10px;margin-bottom:8px}
 .hm-control input{width:100%;accent-color:var(--hm-cyan)}
-.hm-speed{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
-.hm-speed button{border:1px solid #343e44;border-radius:7px;padding:6px 9px;background:#090b0d;color:#c8d9eb;font-size:9px;font-weight:800;cursor:pointer}
-.hm-speed button.active{background:var(--hm-cyan);border-color:var(--hm-cyan);color:#06121e}
 .hm-note{padding:13px;border:1px solid #304b68;border-radius:10px;background:#090b0d;color:#b9cce0;font-size:10px;line-height:1.8;margin-top:12px}
 .hm-note strong{color:#edf6ff}
 .hm-connection{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border:1px solid #20272d;border-radius:9px;background:#080a0c;font-size:10px}
@@ -95,12 +92,6 @@ body{margin:0;background:#030405;color:var(--hm-text);font-family:Arial,Helvetic
 <label for="hmThreshold"><span>ARDUINO ADC THRESHOLD</span><b id="hmThresholdValue">50 ADC</b></label>
 <input id="hmThreshold" type="range" min="1" max="1023" value="50">
 <p class="hm-note" style="margin-top:8px">Website mode sends this threshold to Arduino and waits for its ACK. Fixed mode uses the firmware threshold reported by the board.</p>
-</div>
-<div class="hm-control">
-<label><span>TEST TIMER SPEED</span><b id="hmSpeedLabel">1× / Real time</b></label>
-<div class="hm-speed" role="group" aria-label="Hardware monitor test timer speed">
-<button class="active" data-speed="1">1×</button><button data-speed="1.5">1.5×</button><button data-speed="2">2×</button><button data-speed="3">3×</button><button data-speed="5">5×</button><button data-speed="6">6×</button><button data-speed="7">7×</button>
-</div>
 </div>
 <div class="hm-note">The Arduino independently runs the 5-minute qualification timer, 1.5-second silence grace period, physical LEDs and physical buzzer. It sends <strong>SCI,&lt;ADC&gt;</strong>, <strong>STATE,0/1</strong>, <strong>TIMER,&lt;seconds&gt;</strong> and <strong>ALARM,0/1</strong> to the dashboard. Website mode sends <strong>MODE,WEB</strong> and <strong>TH,&lt;value&gt;</strong>; Fixed mode sends <strong>MODE,FIXED</strong>. ADC readings are relative counts, not calibrated dB/SPL.</div>
 </section>
@@ -277,7 +268,7 @@ function parseLine(line){
   boardAlarm=Number(m[1])===1;syncOptionalBrowserTone();updateIndicators();return;
  }
  if((m=clean.match(/^BUZZER\s*,\s*([01])\s*$/i))){
-  boardBuzzer=Number(m[1])===1;updateIndicators();return;
+  boardBuzzer=Number(m[1])===1;syncOptionalBrowserTone();updateIndicators();return;
  }
  if((m=clean.match(/^CFG\s*,\s*(WEB|FIXED)\s*,\s*(\d+)\s*$/i))){
   boardMode=m[1].toUpperCase();boardThreshold=Number(m[2]);
