@@ -138,6 +138,29 @@ body{margin:0;background:#030405;color:var(--hm-text);font-family:Arial,Helvetic
 <div class="hm-footer"><span>SILENT CLASSROOM INDICATOR / HARDWARE MODE</span><span><a href="https://www.apokolips.xyz/My-project.html">← BACK TO MY PROJECTS</a></span></div>
 </main>
 
+<!--
+  HARDWARE MONITOR PAGE INPUT / OUTPUT MAP
+  INPUTS FROM THE USER:
+  - hmConnect: asks the browser to open the selected USB serial port.
+  - hmDisconnect: closes the selected USB serial connection.
+  - hmAudio: grants browser permission to play the alert tone.
+  - hmReset / hmSilence: reset the browser-side timer and alert state.
+  - hmSensitivity: changes only the dashboard's percentage/full-scale display.
+  - hmMode: selects whether the threshold is set on this page or in firmware.
+  - hmThreshold: sends a new ADC threshold to Arduino in WEB mode.
+  - hmCalibrate: samples the quiet-room baseline for the display percentage.
+  - hm-speed buttons: change browser timer speed for testing, not Arduino sampling.
+  OUTPUTS TO THE USER:
+  - hmConnection / hmConnectionText / hmPortText: USB connection status.
+  - hmWave canvas: plotted SCI readings received from Arduino.
+  - hmLevel / hmRaw / hmBinaryState: latest level, ADC amplitude and STATE line.
+  - hmTimer / hmOffTimer / hmStatus: browser-side timer and status text.
+  - hmGreen / hmYellow / hmRed / hmBuzzer: visual indicators drawn by the webpage.
+  IMPORTANT: These indicators and the buzzer are browser outputs, not physical UNO pins.
+  SERIAL DATA FLOW:
+  Browser -> UNO: MODE,WEB | MODE,FIXED | TH,<ADC> (newline terminated).
+  UNO -> Browser: SCI,<ADC> and STATE,0/1 (newline terminated).
+-->
 <script>
 (()=> {
 'use strict';
@@ -150,12 +173,25 @@ let noiseState=false,belowSince=null;
 const RELEASE_HYSTERESIS=6, SILENCE_GRACE_MS=1500;
 const TRIGGER_SECONDS=300,ALERT_SECONDS=300;
 const supported='serial' in navigator;
+/*
+ * DOM OUTPUT HELPER:
+ * Writes connection state into the three status elements in the page.
+ * It does not send anything to the Arduino; it only updates browser UI.
+ */
 function setConnection(ok,title,detail){$('hmConnection').classList.toggle('connected',ok);$('hmConnectionText').textContent=title;$('hmPortText').textContent=detail}
 function resize(){const r=canvas.getBoundingClientRect(),d=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.floor(r.width*d));canvas.height=Math.max(1,Math.floor(r.height*d));ctx.setTransform(d,0,0,d,0,0)}
 window.addEventListener('resize',resize);resize();
 function fmt(v){v=Math.max(0,Math.ceil(v));return String(Math.floor(v/60)).padStart(2,'0')+':'+String(v%60).padStart(2,'0')}
 function fullScale(){return Number($('hmSensitivity').value)}
 function threshold(){return Number($('hmThreshold').value)}
+/*
+ * BROWSER -> ARDUINO SERIAL OUTPUT:
+ * The page converts a command string into UTF-8 bytes and writes it to
+ * the USB serial writer obtained from port.writable.getWriter().
+ * A newline terminates each command so readSerialCommands() on the UNO
+ * knows when a complete command has arrived.
+ * If writer is null, no USB connection is open, so there is nowhere to send.
+ */
 async function sendCommand(command){if(!writer)return;try{await writer.write(new TextEncoder().encode(command+'\n'))}catch(err){console.error('Serial write failed:',err);setConnection(false,'SERIAL WRITE FAILED',err.message||'Could not send command to Arduino')}}
 function updateModeControls(){const web=$('hmMode').value==='WEB';$('hmThreshold').disabled=!web;$('hmModeLabel').textContent=web?'WEBSITE CONTROL':'ARDUINO FIXED';$('hmThresholdValue').textContent=threshold()+' ADC'}
 function toLevel(v){const span=Math.max(1,fullScale()-noiseFloor);return Math.max(0,Math.min(100,Math.round((v-noiseFloor)/span*100)))}
@@ -182,6 +218,14 @@ function stopTone(){if(pulseTimer){clearInterval(pulseTimer);pulseTimer=null}if(
 function startTone(){if(!audioContext)return;stopTone();oscillator=audioContext.createOscillator();gainNode=audioContext.createGain();oscillator.type='square';oscillator.frequency.value=880;gainNode.gain.value=0;oscillator.connect(gainNode);gainNode.connect(audioContext.destination);oscillator.start();let high=true;const pulse=()=>{if(!gainNode)return;const t=audioContext.currentTime;gainNode.gain.cancelScheduledValues(t);gainNode.gain.setTargetAtTime(high ? 0.065 : 0.001,t,.015);oscillator.frequency.setTargetAtTime(high?880:660,t,.01);high=!high};pulse();pulseTimer=setInterval(pulse,300)}
 function endAlert(){alertActive=false;alertSeconds=0;stopTone();updateIndicators()}
 function beginAlert(){alertActive=true;alertSeconds=0;if(audioContext)startTone();updateIndicators()}
+/*
+ * ARDUINO -> BROWSER SERIAL INPUT:
+ * TextDecoderStream turns USB serial bytes into readable text. connect()
+ * splits that text at newline boundaries and calls this function once per line.
+ * STATE,0/1 is the Arduino's binary threshold decision.
+ * SCI,<number> is the filtered microphone peak-to-peak ADC reading.
+ * Unknown or malformed lines are ignored to protect the dashboard from bad data.
+ */
 function parseLine(line){
  const clean=line.trim();
  const stateMatch=clean.match(/^STATE\s*,\s*([01])\s*$/i);
@@ -199,6 +243,17 @@ function parseLine(line){
  if(calibrating){calSamples.push(raw)}
  updateIndicators();
 }
+/*
+ * USB CONNECTION HANDSHAKE (the key browser/board connection section):
+ * 1) Check Web Serial support in this browser.
+ * 2) Ask the user to choose the Arduino's USB serial port.
+ * 3) Open it at 115200 baud (must match Serial.begin(115200) in the sketch).
+ * 4) Acquire a writer for browser -> board commands.
+ * 5) Send the selected MODE and, when applicable, TH threshold.
+ * 6) Acquire a reader for board -> browser telemetry.
+ * 7) Decode incoming bytes, split newline-delimited messages, parseLine().
+ * The browser requires user permission and a secure context (HTTPS/localhost).
+ */
 async function connect(){
  if(!supported){setConnection(false,'SERIAL ACCESS UNAVAILABLE','USB serial is not available in this browser.');return}
  try{
@@ -215,6 +270,11 @@ async function connect(){
   updateIndicators();
  }catch(err){port=null;setConnection(false,'NOT CONNECTED',err&&err.message?err.message:'Port selection cancelled');$('hmConnect').disabled=false}
 }
+/*
+ * USB DISCONNECT:
+ * Stop the read loop, cancel the reader, release stream locks and close the port.
+ * This is a browser/USB resource cleanup operation; it does not reset the UNO.
+ */
 async function disconnect(){
  keepReading=false;
  try{if(reader)await reader.cancel()}catch(e){}
@@ -224,18 +284,52 @@ async function disconnect(){
  $('hmConnect').disabled=false;$('hmDisconnect').disabled=true;$('hmCalibrate').disabled=true;$('hmSilence').disabled=true;
  setConnection(false,'DISCONNECTED','Arduino USB serial port closed');endAlert();updateIndicators();
 }
+/*
+ * USER INPUT EVENT WIRING:
+ * Each listener connects a visible HTML control to its JavaScript handler.
+ * The controls are the browser-side inputs to this monitor.
+ */
 $('hmConnect').addEventListener('click',connect);
 $('hmDisconnect').addEventListener('click',disconnect);
+/*
+ * AUDIO PERMISSION INPUT:
+ * Browsers normally require a user click before Web Audio can play sound.
+ * This creates/resumes the AudioContext; the actual alert tone is generated
+ * later by startTone() when the browser-side alert timer expires.
+ */
 $('hmAudio').addEventListener('click',async()=>{const AC=window.AudioContext||window.webkitAudioContext;if(!AC){console.warn('Web Audio is not supported in this browser.');return}if(!audioContext)audioContext=new AC();if(audioContext.state==='suspended')await audioContext.resume();$('hmAudio').textContent='ALERT SOUND ENABLED';$('hmAudio').classList.add('primary')});
 $('hmReset').addEventListener('click',()=>{highSeconds=0;noiseState=false;belowSince=null;endAlert();history.fill(0);updateIndicators()});
 $('hmSilence').addEventListener('click',()=>{endAlert();highSeconds=0;noiseState=false;belowSince=null});
+/*
+ * CALIBRATION INPUT:
+ * Collects three seconds of SCI readings while the room is quiet.
+ * The low-percentile sample becomes noiseFloor, used only to scale the
+ * dashboard's percentage display. It does not rewrite the UNO threshold.
+ */
 $('hmCalibrate').addEventListener('click',()=>{if(!port)return;calSamples=[];calibrating=true;$('hmCalibrate').disabled=true;$('hmCalibration').textContent='Calibration running for 3 seconds — keep the room quiet.';setTimeout(()=>{calibrating=false;if(calSamples.length){calSamples.sort((a,b)=>a-b);noiseFloor=calSamples[Math.floor((calSamples.length-1)*.2)];calibrated=true;$('hmCalibration').textContent='Calibrated quiet-room noise floor: '+noiseFloor+' ADC counts. Recalibrate if the microphone position or room changes.'}else{$('hmCalibration').textContent='No microphone samples received. Check the Arduino connection and sketch.'}$('hmCalibrate').disabled=!port},3000)});
 $('hmSensitivity').addEventListener('input',()=>{$('hmSensitivityValue').textContent=fullScale()+' ADC counts';level=toLevel(raw);updateIndicators()});
 $('hmThreshold').addEventListener('input',()=>{$('hmThresholdValue').textContent=threshold()+' ADC';draw()});
 $('hmThreshold').addEventListener('change',()=>{if($('hmMode').value==='WEB')sendCommand('TH,'+threshold())});
+/*
+ * MODE / THRESHOLD COMMAND OUTPUT:
+ * When the mode changes, send MODE,WEB or MODE,FIXED to the UNO.
+ * In WEB mode, also send TH,<value>. The firmware validates the ADC range.
+ */
 $('hmMode').addEventListener('change',()=>{updateModeControls();if(writer){sendCommand('MODE,'+$('hmMode').value);if($('hmMode').value==='WEB')sendCommand('TH,'+threshold());noiseState=false;belowSince=null;highSeconds=0;arduinoNoiseState=null;updateIndicators()}});
 document.querySelectorAll('.hm-speed button').forEach(b=>b.addEventListener('click',()=>{speed=Number(b.dataset.speed);document.querySelectorAll('.hm-speed button').forEach(x=>x.classList.toggle('active',x===b));$('hmSpeedLabel').textContent=speed+'×'+(speed===1?' / Real time':' / Test mode');lastTick=performance.now()}));
+/*
+ * BROWSER TIMER INPUTS / OUTPUTS:
+ * Input: Arduino STATE values saved in arduinoNoiseState.
+ * Input: performance.now() clock and the selected test speed.
+ * Output: highSeconds, alertSeconds, browser alert state and dashboard indicators.
+ * This 5-minute timer runs in the browser, not on the Arduino.
+ */
 function tick(now){const elapsed=Math.max(0,Math.min((now-lastTick)/1000,.5));lastTick=now;const dt=elapsed*speed;if(port){if(alertActive){alertSeconds+=dt;if(alertSeconds>=ALERT_SECONDS){endAlert();highSeconds=0;noiseState=false;belowSince=null}}else{if(arduinoNoiseState===1){noiseState=true;belowSince=null}else if(noiseState&&arduinoNoiseState===0){if(belowSince===null)belowSince=now;if(now-belowSince>=SILENCE_GRACE_MS){noiseState=false;belowSince=null;highSeconds=0}}if(noiseState&&belowSince===null){highSeconds+=dt;if(highSeconds>=TRIGGER_SECONDS)beginAlert()}}}updateIndicators();requestAnimationFrame(tick)}
+/*
+ * CANVAS OUTPUT:
+ * Reads the latest history[] values and current threshold, then draws the graph.
+ * It is a visual output only; it does not control any hardware pin.
+ */
 function draw(){const w=canvas.clientWidth,hc=canvas.clientHeight;ctx.clearRect(0,0,w,hc);ctx.strokeStyle='#20272d';ctx.lineWidth=1;for(let y=25;y<hc;y+=35){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}const ty=hc-(threshold()/500)*(hc-28)-10;ctx.setLineDash([6,6]);ctx.strokeStyle='#ffd34d';ctx.beginPath();ctx.moveTo(0,ty);ctx.lineTo(w,ty);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#ffe19a';ctx.font='10px Arial';ctx.fillText('ADC THRESHOLD',9,Math.max(14,ty-7));ctx.beginPath();ctx.lineWidth=2.4;ctx.strokeStyle='#50d9ed';history.forEach((v,i)=>{const x=i/(history.length-1)*w,y=hc-12-(v/1023)*(hc-28);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)});ctx.stroke()}
 if(!supported){$('hmConnect').disabled=false;setConnection(false,'SERIAL ACCESS UNAVAILABLE','USB serial is not available in this browser.')}
 $('hmSensitivityValue').textContent=fullScale()+' ADC counts';$('hmThresholdValue').textContent=threshold()+' ADC';updateModeControls();updateIndicators();draw();requestAnimationFrame(tick);
