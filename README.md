@@ -11,7 +11,7 @@ A browser dashboard plus autonomous Arduino UNO firmware for a MAX4466 microphon
 - Runs the 5-minute noisy-episode timer using `millis()`.
 - Applies the 1.5-second quiet grace period.
 - Drives physical green/yellow/red LEDs and an active buzzer.
-- Continues working if the USB cable is disconnected or the browser/laptop is unavailable, provided the board remains powered.
+- Continues working if the browser tab is suspended or dashboard reloads, provided the board remains powered.\n- If the UNO gets all its power from the computer's USB port, unplugging USB or laptop USB power shutdown will turn the board off. Use a suitable independent regulated supply if the alarm must remain active without the computer.
 
 **Browser dashboard (monitoring only):**
 - Shows live microphone graph, ADC level, board state and board-owned timer.
