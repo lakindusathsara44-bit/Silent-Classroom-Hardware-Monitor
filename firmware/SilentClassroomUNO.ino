@@ -52,6 +52,7 @@ bool noiseDetected = false;
 bool episodeActive = false;
 bool alarmLatched = false;
 bool buzzerMuted = false;
+bool alarmSuppressed = false; // SILENCE prevents re-trigger until the current episode resets.
 unsigned long noisyStartMs = 0;
 unsigned long lastLoudMs = 0;
 unsigned long alarmStartMs = 0;
@@ -126,6 +127,7 @@ void resetEpisode() {
   noisyStartMs = 0;
   lastLoudMs = 0;
   noisyAccumulatedMs = 0;
+  alarmSuppressed = false;
   alarmStartMs = 0;
   setOutputs(false, false, true);
   sendAlarmState(true);
@@ -134,7 +136,7 @@ void resetEpisode() {
 
 void activateAlarm() {
   // Start the physical alert once the high-noise episode reaches five minutes.
-  if (alarmLatched) return;
+  if (alarmLatched || alarmSuppressed) return;
   alarmLatched = true;
   buzzerMuted = false;
   alarmStartMs = millis();
@@ -172,8 +174,9 @@ void processCommand(char* command) {
     // Operator mutes buzzer and clears the latched alert; monitoring continues.
     alarmLatched = false;
     buzzerMuted = true;
+    alarmSuppressed = true;
     alarmStartMs = 0;
-    setOutputs(noiseDetected, false, !noiseDetected);
+    setOutputs(episodeActive, false, !episodeActive);
     sendAlarmState(true);
     sendBuzzerState(true);
     acknowledge("SILENCE", "OK");
@@ -285,7 +288,7 @@ void loop() {
   }
 
   // Trigger after 300 seconds of accumulated above-threshold time.
-  if (episodeActive && !alarmLatched && noisyAccumulatedMs >= QUALIFY_MS) {
+  if (episodeActive && !alarmLatched && !alarmSuppressed && noisyAccumulatedMs >= QUALIFY_MS) {
     activateAlarm();
   }
 
