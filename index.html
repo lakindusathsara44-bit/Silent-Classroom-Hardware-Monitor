@@ -215,7 +215,8 @@ function updateIndicators(){
  $('hmGreenState').textContent=arduinoNoiseState===0&&!boardAlarm?'ON':(arduinoNoiseState===null?'UNKNOWN':'OFF');
  $('hmYellowState').textContent=high&&!boardAlarm?'FLASHING':'OFF';
  $('hmRedState').textContent=boardAlarm?'ON':'OFF';
- $('hmBuzzerState').textContent=boardBuzzer?'UNO BUZZER ON':(boardAlarm?'AUTO-MUTED':'OFF');\n $('hmSilence').disabled=!connected||!boardAlarm;
+ $('hmBuzzerState').textContent=boardBuzzer?'UNO BUZZER ON':(boardAlarm?'AUTO-MUTED':'OFF');
+ $('hmSilence').disabled=!connected||!boardAlarm;
  const s=$('hmStatus');
  if(boardAlarm){s.className='hm-status alert';s.textContent='PHYSICAL ALERT ACTIVE — Arduino UNO is driving its red LED and buzzer. Browser audio is '+(audioContext&&audioContext.state==='running'?'enabled.':'not enabled; physical buzzer remains independent.')}
  else if(!port){s.className='hm-status';s.textContent='DISCONNECTED — Board alarm logic continues independently if the Arduino has power.'}
