@@ -9,7 +9,7 @@
  *
  * OUTPUTS:
  *   USB serial telemetry: SCI,<ADC>, STATE,0/1, TIMER,<seconds>,
- *   ALARM,0/1, CFG,<mode>,<threshold>, ACK,<command>,<value>.
+ *   ALARM,0/1, BUZZER,0/1, CFG,<mode>,<threshold>, ACK,<command>,<value>.
  *   Physical LEDs: green D5, yellow D6, red D7 (each through its own resistor).
  *   Physical active buzzer: D8 through a suitable transistor driver.
  *
