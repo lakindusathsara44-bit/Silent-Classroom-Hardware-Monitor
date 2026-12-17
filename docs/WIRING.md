@@ -17,9 +17,9 @@ Never connect MAX4466 OUT to 5V.
 | Green LED | D5 | D5 → 220–330 Ω resistor → LED anode; LED cathode → GND |
 | Yellow LED | D6 | D6 → 220–330 Ω resistor → LED anode; LED cathode → GND |
 | Red LED | D7 | D7 → 220–330 Ω resistor → LED anode; LED cathode → GND |
-| Active buzzer control | D8 | D8 → transistor driver circuit → buzzer; buzzer supply/ground as rated |
+| Active buzzer control | D8 | D8 → 1 kΩ base resistor → BC547 base; emitter → GND; collector → buzzer negative; buzzer positive → its rated supply |
 
-**Buzzer driver:** Do not power a high-current buzzer directly from an UNO GPIO pin. Use an NPN transistor (for example BC547) or logic-level MOSFET with a suitable base/gate resistor. Connect the buzzer's negative side to the transistor collector/drain and emitter/source to GND; connect buzzer positive to its rated supply. For an inductive magnetic buzzer, add a flyback diode across the buzzer (cathode to positive). Confirm the buzzer current and voltage before wiring.
+**Buzzer driver:** Do not power a high-current buzzer directly from an UNO GPIO pin. Use an NPN transistor (for example BC547) or logic-level MOSFET with a suitable base/gate resistor. Connect the buzzer's negative side to the transistor collector/drain and emitter/source to GND; connect buzzer positive to its rated supply. For an inductive magnetic buzzer, add a flyback diode across the buzzer (cathode to positive). Check the BC547 pinout for the exact package before wiring. Confirm the buzzer current and voltage before wiring.
 
 All grounds (UNO, microphone module and external buzzer supply) must share a common reference when required by the driver circuit.
 
@@ -63,7 +63,7 @@ Serial baud rate: **115200**.
 | UNO → browser | `SCI,<value>` | Filtered peak-to-peak ADC reading |
 | UNO → browser | `STATE,0/1` | Current threshold decision |
 | UNO → browser | `TIMER,<seconds>` | Arduino-owned noisy episode timer |
-| UNO → browser | `ALARM,0/1` | Latched physical alert state |
+| UNO → browser | `ALARM,0/1` | Latched physical alert state |\n| UNO → browser | `BUZZER,0/1` | Actual physical buzzer output (including auto-mute) |
 | UNO → browser | `CFG,<mode>,<threshold>` | Actual active mode and threshold |
 | UNO → browser | `ACK,<command>,<value>` | Command acknowledgement |
 | Browser → UNO | `MODE,WEB/FIXED` | Select threshold source |
