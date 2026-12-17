@@ -178,7 +178,7 @@ const canvas=$('hmWave'),ctx=canvas.getContext('2d');
 const hist=Array(180).fill(0);
 let port=null,reader=null,writer=null,readTask=null,pipeClosed=null,keepReading=false;
 let raw=0,level=0,noiseFloor=0,calibrating=false,calSamples=[];
-let arduinoNoiseState=null,boardTimer=0,boardAlarm=false,boardMode='WEB',boardThreshold=50;
+let arduinoNoiseState=null,boardTimer=0,boardAlarm=false,boardBuzzer=false,boardMode='WEB',boardThreshold=50;
 let audioContext=null,oscillator=null,gainNode=null,pulseTimer=null,toneGeneration=0;
 let lastTimerPaint=-1,lastAlarmPaint=null;
 const supported='serial' in navigator;
@@ -224,7 +224,7 @@ function updateIndicators(){
  $('hmGreenState').textContent=connected&&!high&&!boardAlarm?'ON':'OFF';
  $('hmYellowState').textContent=high&&!boardAlarm?'FLASHING':'OFF';
  $('hmRedState').textContent=boardAlarm?'ON':'OFF';
- $('hmBuzzerState').textContent=boardAlarm?'UNO BUZZER ON':'OFF';
+ $('hmBuzzerState').textContent=boardBuzzer?'UNO BUZZER ON':(boardAlarm?'AUTO-MUTED':'OFF');
  const s=$('hmStatus');
  if(boardAlarm){s.className='hm-status alert';s.textContent='PHYSICAL ALERT ACTIVE — Arduino UNO is driving its red LED and buzzer. Browser audio is '+(audioContext&&audioContext.state==='running'?'enabled.':'not enabled; physical buzzer remains independent.')}
  else if(!port){s.className='hm-status';s.textContent='DISCONNECTED — Board alarm logic continues independently if the Arduino has power.'}
@@ -275,6 +275,9 @@ function parseLine(line){
  }
  if((m=clean.match(/^ALARM\s*,\s*([01])\s*$/i))){
   boardAlarm=Number(m[1])===1;syncOptionalBrowserTone();updateIndicators();return;
+ }
+ if((m=clean.match(/^BUZZER\s*,\s*([01])\s*$/i))){
+  boardBuzzer=Number(m[1])===1;updateIndicators();return;
  }
  if((m=clean.match(/^CFG\s*,\s*(WEB|FIXED)\s*,\s*(\d+)\s*$/i))){
   boardMode=m[1].toUpperCase();boardThreshold=Number(m[2]);
