@@ -58,6 +58,9 @@ unsigned long alarmStartMs = 0;
 unsigned long lastTelemetryMs = 0;
 unsigned long lastTimerReportMs = 0;
 bool lastReportedAlarm = false;
+bool lastReportedBuzzer = false;
+unsigned long previousLoopMs = 0;
+unsigned long noisyAccumulatedMs = 0;
 char commandBuffer[32];
 byte commandIndex = 0;
 
@@ -86,6 +89,17 @@ void sendConfiguration() {
   Serial.println(activeThreshold());
 }
 
+void sendBuzzerState(bool force = false) {
+  // BOARD -> WEBSITE: report actual physical buzzer output, including auto-mute.
+  const bool buzzerOn = alarmLatched && !buzzerMuted &&
+    (millis() - alarmStartMs < BUZZER_MAX_MS);
+  if (force || buzzerOn != lastReportedBuzzer) {
+    Serial.print(F("BUZZER,"));
+    Serial.println(buzzerOn ? 1 : 0);
+    lastReportedBuzzer = buzzerOn;
+  }
+}
+
 void sendAlarmState(bool force = false) {
   // BOARD -> WEBSITE: send ALARM only when state changes, unless force=true.
   if (force || alarmLatched != lastReportedAlarm) {
@@ -111,9 +125,11 @@ void resetEpisode() {
   buzzerMuted = false;
   noisyStartMs = 0;
   lastLoudMs = 0;
+  noisyAccumulatedMs = 0;
   alarmStartMs = 0;
   setOutputs(false, false, true);
   sendAlarmState(true);
+  sendBuzzerState(true);
 }
 
 void activateAlarm() {
@@ -159,6 +175,7 @@ void processCommand(char* command) {
     alarmStartMs = 0;
     setOutputs(noiseDetected, false, !noiseDetected);
     sendAlarmState(true);
+    sendBuzzerState(true);
     acknowledge("SILENCE", "OK");
   } else {
     acknowledge("ERROR", "UNKNOWN_COMMAND");
@@ -203,6 +220,8 @@ void setup() {
   Serial.println(F("ALARM,0"));
   Serial.println(F("STATE,0"));
   Serial.println(F("TIMER,0"));
+  Serial.println(F("BUZZER,0"));
+  previousLoopMs = millis();
 }
 
 void loop() {
@@ -220,6 +239,9 @@ void loop() {
   }
   const int peakToPeak = signalMax - signalMin;
   const unsigned long now = millis();
+  const unsigned long loopDeltaMs = now - previousLoopMs;
+  previousLoopMs = now;
+  const bool wasNoiseDetected = noiseDetected;
 
   // Initialize the smoothing filter from the first valid measurement.
   if (!filterInitialized) {
@@ -245,21 +267,25 @@ void loop() {
   }
 
   // Start/refresh the noisy episode when sound is above threshold.
+  // Add elapsed time only when both the previous and current readings are loud.
+  // A short quiet dip therefore pauses qualification time rather than counting silence.
   if (noiseDetected) {
     if (!episodeActive) {
       episodeActive = true;
       noisyStartMs = now;
+      noisyAccumulatedMs = 0;
     }
+    if (wasNoiseDetected) noisyAccumulatedMs += loopDeltaMs;
     lastLoudMs = now;
   }
 
   // A brief dip pauses elapsed noisy time; sustained quiet resets the episode.
-  if (episodeActive && (now - lastLoudMs >= SILENCE_GRACE_MS)) {
+  if (episodeActive && !noiseDetected && (now - lastLoudMs >= SILENCE_GRACE_MS)) {
     resetEpisode();
   }
 
-  // The independent Arduino timer triggers the physical alarm after 300 seconds.
-  if (episodeActive && !alarmLatched && (now - noisyStartMs >= QUALIFY_MS)) {
+  // Trigger after 300 seconds of accumulated above-threshold time.
+  if (episodeActive && !alarmLatched && noisyAccumulatedMs >= QUALIFY_MS) {
     activateAlarm();
   }
 
@@ -283,7 +309,7 @@ void loop() {
 
   // BOARD -> WEBSITE timer telemetry once per second, independent of browser clock.
   if (now - lastTimerReportMs >= 1000UL) {
-    const unsigned long elapsed = episodeActive ? (now - noisyStartMs) / 1000UL : 0UL;
+    const unsigned long elapsed = episodeActive ? noisyAccumulatedMs / 1000UL : 0UL;
     Serial.print(F("TIMER,"));
     Serial.println(elapsed);
     lastTimerReportMs = now;
@@ -291,4 +317,5 @@ void loop() {
 
   // Keep browser aware if the buzzer auto-muted but the red alert remains latched.
   sendAlarmState();
+  sendBuzzerState();
 }
