@@ -134,8 +134,8 @@ body{margin:0;background:#030405;color:var(--hm-text);font-family:Arial,Helvetic
 <select id="hmMode" style="width:100%;padding:9px;border-radius:7px;background:#080a0c;color:#eef5ff;border:1px solid #343e44"><option value="WEB">Website adjustable</option><option value="FIXED">Fixed in Arduino firmware</option></select>
 </div>
 <div class="hm-control">
-<label for="hmThreshold"><span>ARDUINO ADC THRESHOLD</span><b id="hmThresholdValue">50 ADC</b></label>
-<input id="hmThreshold" type="range" min="1" max="1023" value="50">
+<label for="hmThreshold"><span>NOISE MARGIN ABOVE QUIET BASELINE</span><b id="hmThresholdValue">50 ADC</b></label>
+<input id="hmThreshold" type="range" min="1" max="200" value="20">
 
 </div>
 
@@ -204,7 +204,7 @@ const canvas=$('hmWave'),ctx=canvas.getContext('2d');
 const hist=Array(180).fill(0);
 let port=null,reader=null,writer=null,readTask=null,pipeClosed=null,keepReading=false;
 let raw=0,level=0,noiseFloor=0,calibrating=false,calSamples=[];
-let arduinoNoiseState=null,boardTimer=0,boardAlarm=false,boardBuzzer=false,boardMode='WEB',boardThreshold=50;
+let arduinoNoiseState=null,boardTimer=0,boardAlarm=false,boardBuzzer=false,boardMode='WEB',boardThreshold=20,boardBaseline=0;
 let audioContext=null,oscillator=null,gainNode=null,pulseTimer=null,toneGeneration=0;
 
 const supported='serial' in navigator;
@@ -222,7 +222,7 @@ window.addEventListener('resize',resize);
 function fmt(v){v=Math.max(0,Math.floor(Number(v)||0));return String(Math.floor(v/60)).padStart(2,'0')+':'+String(v%60).padStart(2,'0')}
 function fullScale(){return Number($('hmSensitivity').value)}
 function threshold(){return Number($('hmThreshold').value)}
-function displayedThreshold(){return boardMode==='FIXED'?boardThreshold:threshold()}
+function displayedThreshold(){return Math.min(1023,boardBaseline+(boardMode==='FIXED'?boardThreshold:threshold()))}
 function toLevel(v){const span=Math.max(1,fullScale()-noiseFloor);return Math.max(0,Math.min(100,Math.round((v-noiseFloor)/span*100)))}
 async function sendCommand(command){
  if(!writer){setConnection(false,'NOT CONNECTED','Cannot send '+command+' — connect the Arduino first.');return false}
@@ -294,6 +294,7 @@ function parseLine(line){
   if(calibrating)calSamples.push(raw);
   updateIndicators();return;
  }
+ if((m=clean.match(/^BASE\s*,\s*(\d{1,4})\s*$/i))){boardBaseline=Math.max(0,Math.min(1023,Number(m[1])));draw();return;}
  if((m=clean.match(/^STATE\s*,\s*([01])\s*$/i))){
   arduinoNoiseState=Number(m[1]);updateIndicators();return;
  }
@@ -429,7 +430,8 @@ $('hmSilence').addEventListener('click',()=>{
 $('hmCalibrate').addEventListener('click',()=>{
  if(!port)return;
  calSamples=[];calibrating=true;$('hmCalibrate').disabled=true;
- $('hmPortText').textContent='Calibrating dashboard display baseline…';
+ sendCommand('CAL');
+ $('hmPortText').textContent='Calibrating microphone baseline on Arduino — keep the room quiet…';
  setTimeout(()=>{
   calibrating=false;
   if(calSamples.length){
@@ -443,11 +445,11 @@ $('hmSensitivity').addEventListener('input',()=>{
  $('hmSensitivityValue').textContent=fullScale()+' ADC counts';level=toLevel(raw);updateIndicators();
 });
 $('hmThreshold').addEventListener('input',()=>{
- $('hmThresholdValue').textContent=threshold()+' ADC';draw();
+ $('hmThresholdValue').textContent=threshold()+' ADC margin';draw();
 });
 $('hmThreshold').addEventListener('change',async()=>{
  if(boardMode==='WEB'){
-  $('hmThresholdValue').textContent=threshold()+' ADC · PENDING';
+  $('hmThresholdValue').textContent=threshold()+' ADC margin · PENDING';
   await sendCommand('TH,'+threshold());
  }
 });
