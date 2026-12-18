@@ -95,9 +95,9 @@ body{margin:0;background:#030405;color:var(--hm-text);font-family:Arial,Helvetic
 <div class="hm-control">
 <label for="hmThreshold"><span>ARDUINO ADC THRESHOLD</span><b id="hmThresholdValue">50 ADC</b></label>
 <input id="hmThreshold" type="range" min="1" max="1023" value="50">
-<p class="hm-note" style="margin-top:8px">Website mode sends this threshold to Arduino and waits for its ACK. Fixed mode uses the firmware threshold reported by the board.</p>
+
 </div>
-<div class="hm-note">The Arduino independently runs the 5-minute qualification timer, 1.5-second silence grace period, physical LEDs and physical buzzer. It sends <strong>SCI,&lt;ADC&gt;</strong>, <strong>STATE,0/1</strong>, <strong>TIMER,&lt;seconds&gt;</strong> and <strong>ALARM,0/1</strong> to the dashboard. Website mode sends <strong>MODE,WEB</strong> and <strong>TH,&lt;value&gt;</strong>; Fixed mode sends <strong>MODE,FIXED</strong>. ADC readings are relative counts, not calibrated dB/SPL.</div>
+
 </section>
 
 <aside class="hm-card">
@@ -117,7 +117,7 @@ body{margin:0;background:#030405;color:var(--hm-text);font-family:Arial,Helvetic
 <div class="hm-io-row"><i class="hm-led" id="hmRed"></i>Red alert <span class="hm-state" id="hmRedState">OFF</span></div>
 <div class="hm-io-row"><i class="hm-led" id="hmBuzzer"></i>Physical UNO buzzer <span class="hm-state" id="hmBuzzerState">OFF</span></div>
 </div>
-<div class="hm-note" id="hmCalibration">Calibration changes only the dashboard percentage display. Arduino alarm threshold detection is not calibrated by this control.</div>
+
 <div class="hm-actions"><button class="hm-btn" id="hmCalibrate" disabled>CALIBRATE QUIET ROOM</button><button class="hm-btn" id="hmSilence" disabled>SILENCE ALERT</button></div>
 </aside>
 </div>
@@ -375,13 +375,13 @@ $('hmSilence').addEventListener('click',()=>{
 $('hmCalibrate').addEventListener('click',()=>{
  if(!port)return;
  calSamples=[];calibrating=true;$('hmCalibrate').disabled=true;
- $('hmCalibration').textContent='Collecting three seconds of quiet-room readings. This calibration changes only the dashboard percentage scale; it does not change Arduino alarm sensitivity.';
+ $('hmPortText').textContent='Calibrating dashboard display baseline…';
  setTimeout(()=>{
   calibrating=false;
   if(calSamples.length){
    calSamples.sort((a,b)=>a-b);noiseFloor=calSamples[Math.floor((calSamples.length-1)*.2)];
-   $('hmCalibration').textContent='Display baseline: '+noiseFloor+' ADC counts. This affects only the displayed percentage, not the Arduino threshold or alarm decision.';
-  }else $('hmCalibration').textContent='No microphone samples received. Check the Arduino USB connection.';
+   $('hmPortText').textContent='Display baseline calibrated · '+noiseFloor+' ADC';
+  }else $('hmPortText').textContent='Calibration unavailable · No microphone samples received';
   $('hmCalibrate').disabled=!port;
  },3000);
 });
