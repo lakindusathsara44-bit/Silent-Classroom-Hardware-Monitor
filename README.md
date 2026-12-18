@@ -75,8 +75,8 @@ The calibration button sends `CAL` to the UNO. The dashboard's display calibrati
 | UNO → browser | `TIMER,<seconds>` | Board-owned noisy timer |
 | UNO → browser | `ALARM,0/1` | Physical alarm state |
 | UNO → browser | `BUZZER,0/1` | Actual buzzer output / auto-mute state |
-| UNO → browser | `CFG,<mode>,<threshold>` | Active firmware configuration |
-| UNO → browser | `ACK,<command>,<value>` | Command acknowledgement |
+| UNO → browser | `CFG,<mode>,<margin>` | Active firmware mode and ADC margin |
+| UNO → browser | `BASE,<value>` | Measured quiet-room baseline in ADC counts |\n| UNO → browser | `ACK,<command>,<value>` | Command acknowledgement |
 | Browser → UNO | `MODE,WEB/FIXED` | Threshold source |
 | Browser → UNO | `TH,<value>` | Website noise margin above baseline (1–200 ADC) |
 | Browser → UNO | `CAL` | Measure a new quiet-room microphone baseline |
