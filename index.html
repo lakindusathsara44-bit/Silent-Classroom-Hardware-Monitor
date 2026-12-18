@@ -4,59 +4,21 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#050609">
-<meta name="description" content="Monitor a Silent Classroom Indicator in real time with an Arduino UNO and MAX4466 microphone. View live ADC readings, an oscilloscope-style graph, threshold settings, alarm status and wiring guidance.">
-<meta name="robots" content="index,follow,max-image-preview:large">
-<meta name="google-site-verification" content="BuXNI7HfQfwj4xlfWjv7FVUvb5FiuAz4cMre5RZitJA">
-<link rel="canonical" href="https://lakindusathsara44-bit.github.io/Silent-Classroom-Hardware-Monitor/">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="Silent Classroom Indicator">
-<meta property="og:title" content="Silent Classroom Hardware Monitor">
-<meta property="og:description" content="A live Arduino UNO and MAX4466 classroom noise monitor with ADC visualization, threshold controls and physical alarm status.">
-<meta property="og:url" content="https://lakindusathsara44-bit.github.io/Silent-Classroom-Hardware-Monitor/">
-<meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="Silent Classroom Hardware Monitor">
-<meta name="twitter:description" content="Live Arduino UNO classroom noise monitoring, ADC oscilloscope display and hardware status dashboard.">
+<meta name="description" content="Monitor a Silent Classroom Indicator in real time with an Arduino UNO and MAX4466 microphone.">
 <title>Silent Classroom Hardware Monitor | Arduino UNO &amp; MAX4466</title>
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "WebApplication",
-  "name": "Silent Classroom Hardware Monitor",
-  "description": "A browser dashboard for monitoring an Arduino UNO and MAX4466 classroom noise indicator, including live ADC readings, threshold configuration and alarm status.",
-  "url": "https://lakindusathsara44-bit.github.io/Silent-Classroom-Hardware-Monitor/",
-  "applicationCategory": "UtilitiesApplication",
-  "operatingSystem": "Any",
-  "browserRequirements": "Desktop Chrome or Microsoft Edge with Web Serial API support; HTTPS or localhost.",
-  "isAccessibleForFree": true,
-  "featureList": [
-    "Live Arduino serial monitoring",
-    "Oscilloscope-style ADC visualization",
-    "Website and firmware threshold modes",
-    "Physical alarm and LED status display",
-    "MAX4466 and Arduino UNO wiring guide"
-  ]
-}
-</script>
-
 <style>
-:root{color-scheme:dark;--hm-bg:#030405;--hm-panel:#090b0d;--hm-line:#20272d;--hm-text:#f1f4f6;--hm-muted:#929ba4;--hm-cyan:#55d9e8;--hm-green:#53d6a0;--hm-yellow:#e7c45a;--hm-red:#f06470}
+:root{color-scheme:dark;--hm-line:#20272d;--hm-text:#f1f4f6;--hm-muted:#929ba4;--hm-cyan:#55d9e8;--hm-green:#53d6a0;--hm-yellow:#e7c45a;--hm-red:#f06470}
 .hm{max-width:1160px;margin:34px auto 64px;padding:0 26px;color:var(--hm-text)}
-.hm-intro{margin:0 0 24px}
-.hm-intro .hm-kicker{margin:0}
-.hm-intro .hm-title{margin:13px 0}
-.hm-intro .hm-lead{margin:0;max-width:820px}
 body{margin:0;background:#030405;color:var(--hm-text);font-family:Arial,Helvetica,sans-serif}
 .hm-kicker{font:10px 'DM Mono',monospace;letter-spacing:2px;color:var(--hm-cyan)}
 .hm-title{font-size:clamp(36px,6vw,64px);letter-spacing:-2.5px;line-height:1.04;margin:13px 0}
 .hm-title span{background:linear-gradient(100deg,#eaf2ff,#83b7ff,#8bd8ed);-webkit-background-clip:text;background-clip:text;color:transparent}
-.hm-lead{max-width:820px;color:var(--hm-muted);font-size:14px;line-height:1.85}
 .hm-actions{display:flex;gap:9px;flex-wrap:wrap;margin:20px 0}
 .hm-btn{border:1px solid #343e44;border-radius:8px;padding:11px 14px;background:#111619;color:#eef6ff;font-size:10px;font-weight:800;letter-spacing:.5px;cursor:pointer}
 .hm-btn.primary{background:#dcecff;color:#07111d;border-color:#dcecff}
-.hm-btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
-.hm-btn:not(:disabled):hover{filter:brightness(1.12);}
+.hm-btn:disabled{opacity:.45;cursor:not-allowed}
 .hm-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(285px,.85fr);gap:14px;margin-top:16px}
-.hm-card{min-width:0;padding:18px;border:1px solid var(--hm-line);border-radius:13px;background:#090b0d;box-shadow:none}
+.hm-card{min-width:0;padding:18px;border:1px solid var(--hm-line);border-radius:13px;background:#090b0d}
 .hm-card h2{font-size:15px;margin:0 0 14px}
 .hm-chart{background:#020806;border:1px solid #24413a;border-radius:10px;overflow:hidden}
 .hm-scope{background:radial-gradient(ellipse at center,#07130f 0%,#020806 78%);box-shadow:inset 0 0 24px #071d16,0 0 0 1px #0c1713}
@@ -71,45 +33,37 @@ body{margin:0;background:#030405;color:var(--hm-text);font-family:Arial,Helvetic
 .hm-metric span{display:block;color:var(--hm-muted);font-size:9px;letter-spacing:.4px}
 .hm-metric strong{display:block;font-size:23px;margin-top:4px}
 .hm-meter{height:9px;border-radius:20px;background:#263c52;overflow:hidden;margin:13px 0 7px}
-.hm-meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--hm-green),var(--hm-yellow),var(--hm-red));}
+.hm-meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--hm-green),var(--hm-yellow),var(--hm-red))}
 .hm-status{padding:11px 12px;border:1px solid #286b56;border-radius:9px;background:#101b17;color:#b8f6dc;font-size:10px;font-weight:800;margin-top:12px;line-height:1.6}
 .hm-status.wait{background:#1c1911;border-color:#81632e;color:#ffe3a6}
 .hm-status.alert{background:#1e1114;border-color:#87384c;color:#ffc2cc}
 .hm-io{display:grid;gap:10px;margin-top:14px}
 .hm-io-row{display:flex;align-items:center;gap:9px;font-size:10px}
 .hm-led{width:11px;height:11px;border-radius:50%;background:#30445a;box-shadow:inset 0 0 0 1px #526a82;flex:none}
-.hm-led.on.green{background:var(--hm-green);}
+.hm-led.on.green{background:var(--hm-green)}
 .hm-led.on.yellow{background:var(--hm-yellow);box-shadow:none}
-.hm-led.on.red{background:var(--hm-red);}
-.hm-led.on.cyan{background:var(--hm-cyan);}
-
+.hm-led.on.red{background:var(--hm-red)}
+.hm-led.on.cyan{background:var(--hm-cyan)}
 .hm-state{margin-left:auto;color:var(--hm-muted);font-size:9px;font-weight:800}
 .hm-control{margin-top:15px;padding-top:13px;border-top:1px solid #20272d}
 .hm-control label{display:flex;justify-content:space-between;gap:8px;color:var(--hm-muted);font-size:10px;margin-bottom:8px}
 .hm-control input{width:100%;accent-color:var(--hm-cyan)}
-.hm-note{padding:13px;border:1px solid #304b68;border-radius:10px;background:#090b0d;color:#b9cce0;font-size:10px;line-height:1.8;margin-top:12px}
-.hm-note strong{color:#edf6ff}
 .hm-connection{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border:1px solid #20272d;border-radius:9px;background:#080a0c;font-size:10px}
 .hm-connection i{width:8px;height:8px;border-radius:50%;background:#78899b}
-.hm-connection.connected i{background:var(--hm-green);}
+.hm-connection.connected i{background:var(--hm-green)}
 .hm-connection span:last-child{margin-left:auto;color:var(--hm-muted)}
-.hm-footer{margin-top:25px;color:#8295ab;font-size:9px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.hm a{color:#9bdff0}
-.hm-wiring{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
-.hm-wire{padding:11px;border:1px solid #20272d;border-radius:8px;background:#080a0c}
-.hm-wire b{display:block;font-size:12px;color:#fff}.hm-wire small{display:block;color:var(--hm-muted);font-size:9px;margin-top:4px}
+.hm-footer{margin-top:25px;color:#8295ab;font-size:9px}
 .hm-led.flash{animation:hm-led-flash .65s steps(2,end) infinite}
-@keyframes hm-led-flash{50%{opacity:.18;box-shadow:0 0 0 transparent}}
+@keyframes hm-led-flash{50%{opacity:.18}}
 @media(max-width:820px){.hm-grid{grid-template-columns:1fr}}
-@media(max-width:560px){.hm{padding:0 16px;margin-top:30px}.hm-title{letter-spacing:-1.3px}#hmWave{height:220px}.hm-wiring{grid-template-columns:1fr}}
+@media(max-width:560px){.hm{padding:0 16px;margin-top:30px}.hm-title{letter-spacing:-1.3px}#hmWave{height:220px}}
 </style>
 </head>
 <body>
 <main class="hm">
-<header class="hm-intro">
+<header>
 <p class="hm-kicker">SILENT CLASSROOM INDICATOR / ARDUINO UNO</p>
 <h1 class="hm-title">Silent Classroom <span>Hardware Monitor</span></h1>
-
 </header>
 <div class="hm-actions">
 <button class="hm-btn primary" id="hmConnect">CONNECT ARDUINO</button>
@@ -119,7 +73,6 @@ body{margin:0;background:#030405;color:var(--hm-text);font-family:Arial,Helvetic
 <button class="hm-btn" id="hmFullscreen" type="button" aria-label="Enter fullscreen" aria-pressed="false">ENTER FULLSCREEN</button>
 </div>
 <div class="hm-connection" id="hmConnection"><i></i><b id="hmConnectionText">NOT CONNECTED</b><span id="hmPortText">Waiting for USB Serial device</span></div>
-
 <div class="hm-grid">
 <section class="hm-card">
 <h2>Digital oscilloscope · CH1</h2>
@@ -136,11 +89,8 @@ body{margin:0;background:#030405;color:var(--hm-text);font-family:Arial,Helvetic
 <div class="hm-control">
 <label for="hmThreshold"><span>NOISE MARGIN ABOVE QUIET BASELINE</span><b id="hmThresholdValue">20 ADC margin</b></label>
 <input id="hmThreshold" type="range" min="1" max="200" value="20">
-
 </div>
-
 </section>
-
 <aside class="hm-card">
 <h2>Hardware system monitor</h2>
 <div class="hm-metrics">
@@ -148,63 +98,38 @@ body{margin:0;background:#030405;color:var(--hm-text);font-family:Arial,Helvetic
 <div class="hm-metric"><span>FILTERED PEAK-TO-PEAK</span><strong id="hmRaw">—</strong></div>
 <div class="hm-metric"><span>ARDUINO BINARY INPUT</span><strong id="hmBinaryState">STATE,—</strong></div>
 <div class="hm-metric"><span>HIGH-NOISE TIMER</span><strong id="hmTimer">00:00</strong></div>
-<div class="hm-metric"><span>PHYSICAL ALARM STATE</span><strong id="hmOffTimer">—</strong></div>
+<div class="hm-metric"><span>ALERT AUTO-OFF</span><strong id="hmOffTimer">—</strong></div>
 </div>
 <div class="hm-meter"><i id="hmMeter"></i></div>
 <div class="hm-status" id="hmStatus">WAITING — Connect the Arduino to begin live monitoring.</div>
 <div class="hm-io">
 <div class="hm-io-row"><i class="hm-led" id="hmGreen"></i>Green indicator <span class="hm-state" id="hmGreenState">OFF</span></div>
-<div class="hm-io-row"><i class="hm-led" id="hmYellow"></i>Yellow warning (Arduino LED) <span class="hm-state" id="hmYellowState">OFF</span></div>
+<div class="hm-io-row"><i class="hm-led" id="hmYellow"></i>Yellow warning <span class="hm-state" id="hmYellowState">OFF</span></div>
 <div class="hm-io-row"><i class="hm-led" id="hmRed"></i>Red alert <span class="hm-state" id="hmRedState">OFF</span></div>
-<div class="hm-io-row"><i class="hm-led" id="hmBuzzer"></i>Physical UNO buzzer <span class="hm-state" id="hmBuzzerState">OFF</span></div>
+<div class="hm-io-row"><i class="hm-led" id="hmBuzzer"></i>Buzzer sound <span class="hm-state" id="hmBuzzerState">OFF</span></div>
 </div>
-
 <div class="hm-actions"><button class="hm-btn" id="hmCalibrate" disabled>CALIBRATE QUIET ROOM</button><button class="hm-btn" id="hmSilence" disabled>SILENCE ALERT</button></div>
 </aside>
 </div>
-
 <div class="hm-footer"><span>SILENT CLASSROOM INDICATOR / HARDWARE MODE</span></div>
 </main>
-
 <!--
-  HARDWARE MONITOR PAGE INPUT / OUTPUT MAP
-  INPUTS FROM THE USER:
-  - hmConnect: asks the browser to open the selected USB serial port.
-  - hmDisconnect: closes the selected USB serial connection.
-  - hmAudio: grants browser permission to play the alert tone.
-  - hmReset / hmSilence: reset the browser-side timer and alert state.
-  - hmSensitivity: changes only the dashboard's percentage/full-scale display.
-  - hmMode: selects whether the threshold is set on this page or in firmware.
-  - hmThreshold: sends a new ADC threshold to Arduino in WEB mode.
-  - hmCalibrate: samples the quiet-room baseline for the display percentage.
-  - hm-speed buttons: change browser timer speed for testing, not Arduino sampling.
-  OUTPUTS TO THE USER:
-  - hmConnection / hmConnectionText / hmPortText: USB connection status.
-  - hmWave canvas: plotted SCI readings received from Arduino.
-  - hmLevel / hmRaw / hmBinaryState: latest level, ADC amplitude and STATE line.
-  - hmTimer / hmOffTimer / hmStatus: browser-side timer and status text.
-  - hmGreen / hmYellow / hmRed / hmBuzzer: visual indicators drawn by the webpage.
-  IMPORTANT: These indicators and the buzzer are browser outputs, not physical UNO pins.
-  SERIAL DATA FLOW:
-  Browser -> UNO: MODE,WEB | MODE,FIXED | TH,<ADC> (newline terminated).
-  UNO -> Browser: SCI,<ADC> and STATE,0/1 (newline terminated).
+  Browser -> UNO: MODE,WEB | MODE,FIXED | TH,<ADC> | RESET | SILENCE | CAL (newline terminated).
+  UNO -> Browser: SCI,<ADC>, STATE,0/1, optional ALARM,0/1, BUZZER,0/1, CFG,<WEB|FIXED>,<threshold>, ACK,<cmd>,<value>.
+  Yellow (STATE=1) and the 5-minute high-noise timer are tracked in the browser, so sound works even
+  when the firmware does not send ALARM/BUZZER. Indicators and sound are browser outputs, not UNO pins.
 -->
 <script>
-/*
- * SILENT CLASSROOM HARDWARE MONITOR — browser dashboard.
- * SAFETY-CRITICAL TIMING AND PHYSICAL OUTPUTS RUN ON THE ARDUINO, NOT HERE.
- * The browser displays Arduino telemetry and may optionally mirror its alarm tone.
- * Serial protocol: SCI,<adc>, STATE,0/1, TIMER,<seconds>, ALARM,0/1,
- * CFG,<WEB|FIXED>,<threshold>, ACK,<command>,<value>.
- */
 (()=>{
 'use strict';
 const $=id=>document.getElementById(id);
 const canvas=$('hmWave'),ctx=canvas.getContext('2d');
 const hist=Array(180).fill(0);
+const SILENCE_GRACE_MS=1500, TRIGGER_SECONDS=300, ALERT_SECONDS=300, WARN_BEEP_MS=1500;
 let port=null,reader=null,writer=null,readTask=null,pipeClosed=null,keepReading=false;
 let raw=0,level=0,noiseFloor=0,calibrating=false,calSamples=[];
-let arduinoNoiseState=null,boardTimer=0,boardAlarm=false,boardBuzzer=false,boardMode='WEB',boardThreshold=20,boardBaseline=0;
+let arduinoNoiseState=null,boardAlarm=false,boardBuzzer=false,boardMode='WEB',boardThreshold=20,boardBaseline=0;
+let noiseState=false,belowSince=null,highSeconds=0,alertActive=false,alertSeconds=0,lastTick=performance.now(),lastWarnBeep=0;
 let audioContext=null,oscillator=null,gainNode=null,pulseTimer=null,toneGeneration=0;
 
 const supported='serial' in navigator;
@@ -219,11 +144,19 @@ function resize(){
  ctx.setTransform(d,0,0,d,0,0);draw();
 }
 window.addEventListener('resize',resize);
-function fmt(v){v=Math.max(0,Math.floor(Number(v)||0));return String(Math.floor(v/60)).padStart(2,'0')+':'+String(v%60).padStart(2,'0')}
+function fmt(v){v=Math.max(0,Math.ceil(Number(v)||0));return String(Math.floor(v/60)).padStart(2,'0')+':'+String(v%60).padStart(2,'0')}
 function fullScale(){return Number($('hmSensitivity').value)}
 function threshold(){return Number($('hmThreshold').value)}
 function displayedThreshold(){return Math.min(1023,boardBaseline+(boardMode==='FIXED'?boardThreshold:threshold()))}
 function toLevel(v){const span=Math.max(1,fullScale()-noiseFloor);return Math.max(0,Math.min(100,Math.round((v-noiseFloor)/span*100)))}
+function audioReady(){return !!audioContext&&audioContext.state==='running'}
+
+function resetTimerState(){
+ noiseState=false;belowSince=null;highSeconds=0;
+ endAlert();
+ $('hmTimer').textContent=fmt(0);
+}
+
 async function sendCommand(command){
  if(!writer){setConnection(false,'NOT CONNECTED','Cannot send '+command+' — connect the Arduino first.');return false}
  try{await writer.write(new TextEncoder().encode(command+'\n'));return true}
@@ -236,28 +169,31 @@ function updateModeControls(){
  $('hmModeLabel').textContent=web?'WEBSITE CONTROL':'ARDUINO FIXED';
  $('hmThresholdValue').textContent=threshold()+' ADC margin';
 }
+
 function updateIndicators(){
+ const yellow=!!port&&noiseState&&!alertActive&&!boardAlarm;
+ const red=alertActive||boardAlarm;
  $('hmLevel').textContent=level+'%';$('hmRaw').textContent=raw;
  $('hmBinaryState').textContent='STATE,'+(arduinoNoiseState===null?'—':arduinoNoiseState);
- if($('hmTimer').textContent!==fmt(boardTimer))$('hmTimer').textContent=fmt(boardTimer);
- $('hmOffTimer').textContent=boardAlarm?(boardBuzzer?'ALARM ACTIVE':'ALARM LATCHED · BUZZER AUTO-MUTED'):'—';
+ $('hmOffTimer').textContent=alertActive?fmt(ALERT_SECONDS-alertSeconds):(boardAlarm?'FIRMWARE ALARM':'—');
  $('hmMeter').style.width=level+'%';
- const connected=!!port,high=arduinoNoiseState===1;
- $('hmGreen').className='hm-led'+(arduinoNoiseState===0&&!boardAlarm?' on green':'');
- $('hmYellow').className='hm-led'+(connected&&high&&!boardAlarm?' on yellow flash':'');
- $('hmRed').className='hm-led'+(boardAlarm?' on red':'');
- $('hmBuzzer').className='hm-led'+(boardAlarm?' on cyan':'');
- $('hmGreenState').textContent=arduinoNoiseState===0&&!boardAlarm?'ON':(arduinoNoiseState===null?'UNKNOWN':'OFF');
- $('hmYellowState').textContent=high&&!boardAlarm?'FLASHING':'OFF';
- $('hmRedState').textContent=boardAlarm?'ON':'OFF';
- $('hmBuzzerState').textContent=boardBuzzer?'UNO BUZZER ON':(boardAlarm?'AUTO-MUTED':'OFF');
- $('hmSilence').disabled=!connected||!boardAlarm;
+ $('hmGreen').className='hm-led'+(!noiseState&&!red&&port?' on green':'');
+ $('hmYellow').className='hm-led'+(yellow?' on yellow flash':'');
+ $('hmRed').className='hm-led'+(red?' on red':'');
+ $('hmBuzzer').className='hm-led'+(red?' on cyan':'');
+ $('hmGreenState').textContent=!noiseState&&!red&&port?'ON':'OFF';
+ $('hmYellowState').textContent=yellow?'FLASHING':'OFF';
+ $('hmRedState').textContent=red?'ON':'OFF';
+ $('hmBuzzerState').textContent=red?(audioReady()?'SOUNDING':'NO AUDIO — press ENABLE ALERT SOUND'):'OFF';
+ $('hmSilence').disabled=!port||!red;
  const s=$('hmStatus');
- if(boardAlarm){s.className='hm-status alert';s.textContent='PHYSICAL ALERT ACTIVE — Arduino red LED is latched; physical buzzer is '+(boardBuzzer?'ON.':'AUTO-MUTED.')+' Browser audio is '+(audioContext&&audioContext.state==='running'?'enabled.':'not enabled; hardware alarm is independent.')}
- else if(!port){s.className='hm-status';s.textContent='DISCONNECTED — Board alarm logic continues independently if the Arduino has power.'}
- else if(high){s.className='hm-status wait';s.textContent='WARNING — Arduino detects sound above threshold. Its onboard 5-minute qualification timer is running.'}
- else{s.className='hm-status';s.textContent='NORMAL — Arduino reports sound below the release threshold.'}
+ if(red){s.className='hm-status alert';s.textContent='ALERT ACTIVE — Red alert is on'+(alertActive?' (5-minute high-noise rule reached)':' (firmware)')+'. Sound: '+(audioReady()?'ON.':'OFF — press ENABLE ALERT SOUND.')}
+ else if(!port){s.className='hm-status';s.textContent='WAITING — Connect the Arduino to begin live monitoring.'}
+ else if(yellow){s.className='hm-status wait';s.textContent='WARNING — Yellow alert: sound is above threshold. Five-minute timer running ('+fmt(highSeconds)+' / 05:00).'+(audioReady()?'':' Press ENABLE ALERT SOUND to hear warning beeps.')}
+ else{s.className='hm-status';s.textContent='NORMAL — Live microphone level is below the warning threshold.'}
 }
+
+/* ---------- Tones ---------- */
 function stopTone(){
  toneGeneration++;
  if(pulseTimer){clearInterval(pulseTimer);pulseTimer=null}
@@ -269,8 +205,9 @@ function stopTone(){
   setTimeout(()=>{try{oldOsc&&oldOsc.stop();oldOsc&&oldOsc.disconnect();oldGain.disconnect()}catch(e){}},150);
  }
 }
+// Continuous pulsing alarm tone (red alert)
 function startTone(){
- if(!audioContext||audioContext.state!=='running')return;
+ if(!audioReady())return;
  stopTone();
  const myGeneration=toneGeneration;
  oscillator=audioContext.createOscillator();gainNode=audioContext.createGain();
@@ -285,40 +222,92 @@ function startTone(){
  };
  pulse();pulseTimer=setInterval(pulse,300);
 }
-function syncOptionalBrowserTone(){if(boardBuzzer){if(audioContext&&audioContext.state==='running'&&!oscillator)startTone()}else stopTone()}
+// Short warning beep (yellow alert)
+function beep(freq,ms){
+ if(!audioReady())return;
+ const o=audioContext.createOscillator(),g=audioContext.createGain();
+ const t=audioContext.currentTime;
+ o.type='square';o.frequency.value=freq;
+ g.gain.setValueAtTime(.05,t);g.gain.setValueAtTime(.0001,t+ms/1000);
+ o.connect(g);g.connect(audioContext.destination);
+ o.start(t);o.stop(t+ms/1000+.05);
+}
+function syncBrowserTone(){
+ if(alertActive||boardAlarm||boardBuzzer){
+  if(audioReady()&&!oscillator)startTone();
+ } else stopTone();
+}
+
+/* ---------- Alert logic (browser side) ---------- */
+function beginAlert(){
+ if(alertActive)return;
+ alertActive=true;alertSeconds=0;
+ if(!audioReady())$('hmPortText').textContent='5-minute alert reached — press ENABLE ALERT SOUND to hear the buzzer.';
+ syncBrowserTone();
+}
+function endAlert(){
+ alertActive=false;alertSeconds=0;
+ stopTone();
+}
+function onStateLine(s){
+ arduinoNoiseState=s;
+ if(s===1){noiseState=true;belowSince=null}
+ else if(noiseState&&belowSince===null){belowSince=performance.now()}
+}
+function timerTick(now){
+ const dt=Math.min((now-lastTick)/1000,.5);
+ lastTick=now;
+ if(port){
+  if(alertActive){
+   alertSeconds+=dt;
+   if(alertSeconds>=ALERT_SECONDS){endAlert();highSeconds=0;noiseState=false;belowSince=null}
+  } else if(!boardAlarm){
+   if(noiseState&&belowSince!==null&&now-belowSince>=SILENCE_GRACE_MS){
+    noiseState=false;belowSince=null;highSeconds=0;
+   }
+   if(noiseState&&belowSince===null){
+    highSeconds+=dt;
+    if(highSeconds>=TRIGGER_SECONDS){beginAlert();highSeconds=TRIGGER_SECONDS}
+   }
+  }
+  $('hmTimer').textContent=fmt(highSeconds);
+  $('hmOffTimer').textContent=alertActive?fmt(ALERT_SECONDS-alertSeconds):$('hmOffTimer').textContent;
+ }
+ updateIndicators();
+ requestAnimationFrame(timerTick);
+}
+requestAnimationFrame(timerTick);
+
+/* ---------- Serial parsing ---------- */
 function parseLine(line){
  const clean=line.trim();let m;
  if((m=clean.match(/^SCI\s*,\s*(\d{1,4})\s*$/i))){
   raw=Math.max(0,Math.min(1023,Number(m[1])));level=toLevel(raw);
   hist.push(raw);hist.shift();draw();
   if(calibrating)calSamples.push(raw);
-  updateIndicators();return;
+  return;
  }
- if((m=clean.match(/^BASE\s*,\s*(\d{1,4})\s*$/i))){boardBaseline=Math.max(0,Math.min(1023,Number(m[1])));draw();return;}
- if((m=clean.match(/^STATE\s*,\s*([01])\s*$/i))){
-  arduinoNoiseState=Number(m[1]);updateIndicators();return;
- }
- if((m=clean.match(/^TIMER\s*,\s*(\d+)\s*$/i))){
-  boardTimer=Math.max(0,Number(m[1]));updateIndicators();return;
- }
+ if((m=clean.match(/^BASE\s*,\s*(\d{1,4})\s*$/i))){boardBaseline=Math.max(0,Math.min(1023,Number(m[1])));draw();return}
+ if((m=clean.match(/^STATE\s*,\s*([01])\s*$/i))){onStateLine(Number(m[1]));return}
  if((m=clean.match(/^ALARM\s*,\s*([01])\s*$/i))){
-  boardAlarm=Number(m[1])===1;syncOptionalBrowserTone();updateIndicators();return;
+  boardAlarm=Number(m[1])===1;
+  if(boardAlarm){noiseState=true}
+  syncBrowserTone();return;
  }
- if((m=clean.match(/^BUZZER\s*,\s*([01])\s*$/i))){
-  boardBuzzer=Number(m[1])===1;syncOptionalBrowserTone();updateIndicators();return;
- }
+ if((m=clean.match(/^BUZZER\s*,\s*([01])\s*$/i))){boardBuzzer=Number(m[1])===1;syncBrowserTone();return}
  if((m=clean.match(/^CFG\s*,\s*(WEB|FIXED)\s*,\s*(\d+)\s*$/i))){
   boardMode=m[1].toUpperCase();boardThreshold=Number(m[2]);
-  updateModeControls();draw();updateIndicators();return;
+  updateModeControls();draw();return;
  }
  if((m=clean.match(/^ACK\s*,\s*([A-Z]+)\s*,\s*([^,]+)\s*$/i))){
-  const message='Arduino confirmed '+m[1].toUpperCase()+': '+m[2];
-  $('hmPortText').textContent=message;
+  $('hmPortText').textContent='Arduino confirmed '+m[1].toUpperCase()+': '+m[2];
   if(m[1].toUpperCase()==='TH'){$('hmThresholdValue').textContent=m[2]+' ADC · CONFIRMED'}
   return;
  }
  if(clean)console.warn('Ignored unknown Arduino serial message:',clean);
 }
+
+/* ---------- Connection ---------- */
 async function connect(){
  if(!supported){setConnection(false,'SERIAL ACCESS UNAVAILABLE','Web Serial requires desktop Chrome/Edge over HTTPS or localhost.');return}
  try{
@@ -326,6 +315,7 @@ async function connect(){
   await port.open({baudRate:115200});
   writer=port.writable.getWriter();
   keepReading=true;
+  resetTimerState();
   $('hmDisconnect').disabled=false;$('hmCalibrate').disabled=false;$('hmSilence').disabled=false;$('hmConnect').disabled=true;
   setConnection(true,'CONNECTED','USB Serial · 115200 baud · Waiting for Arduino configuration');
   const decoder=new TextDecoderStream();
@@ -349,7 +339,6 @@ async function connect(){
   })();
   await sendCommand('MODE,'+$('hmMode').value);
   if($('hmMode').value==='WEB')await sendCommand('TH,'+threshold());
-  updateIndicators();
  }catch(err){
   console.error('Arduino connection failed:',err);
   keepReading=false;
@@ -359,7 +348,6 @@ async function connect(){
   try{if(port)await port.close()}catch(e){}
   port=null;reader=null;setConnection(false,'NOT CONNECTED',err&&err.message?err.message:'Port selection cancelled');
   $('hmConnect').disabled=false;$('hmDisconnect').disabled=true;$('hmCalibrate').disabled=true;$('hmSilence').disabled=true;
-  updateIndicators();
  }
 }
 async function handleUnexpectedDisconnect(){
@@ -367,10 +355,9 @@ async function handleUnexpectedDisconnect(){
  try{if(writer){writer.releaseLock();writer=null}}catch(e){}
  try{if(pipeClosed)await pipeClosed}catch(e){}
  try{if(port)await port.close()}catch(e){}
- port=null;reader=null;
+ port=null;reader=null;arduinoNoiseState=null;resetTimerState();
  setConnection(false,'SERIAL CONNECTION LOST','USB disconnected. Physical Arduino alarm continues independently.');
- $('hmConnect').disabled=false;$('hmDisconnect').disabled=true;$('hmCalibrate').disabled=true;
- $('hmSilence').disabled=true;updateIndicators();
+ $('hmConnect').disabled=false;$('hmDisconnect').disabled=true;$('hmCalibrate').disabled=true;$('hmSilence').disabled=true;
 }
 async function disconnect(){
  keepReading=false;
@@ -379,12 +366,13 @@ async function disconnect(){
  try{if(readTask)await readTask}catch(e){}
  try{if(writer){writer.releaseLock();writer=null}}catch(e){}
  try{if(port)await port.close()}catch(e){console.error('USB port close failed:',e);setConnection(false,'PORT CLOSE FAILED',e.message||'Unplug/reconnect the USB cable if needed')}
- port=null;reader=null;pipeClosed=null;readTask=null;stopTone();
+ port=null;reader=null;pipeClosed=null;readTask=null;arduinoNoiseState=null;resetTimerState();
  $('hmConnect').disabled=false;$('hmDisconnect').disabled=true;$('hmCalibrate').disabled=true;$('hmSilence').disabled=true;
  if(!supported)setConnection(false,'SERIAL ACCESS UNAVAILABLE','Web Serial unavailable');
  else setConnection(false,'DISCONNECTED','USB serial port closed. Arduino alarm logic is not reset.');
- updateIndicators();
 }
+
+/* ---------- Fullscreen ---------- */
 const fullscreenButton=$('hmFullscreen');
 function syncFullscreenButton(){
  const active=!!document.fullscreenElement;
@@ -401,13 +389,13 @@ fullscreenButton.addEventListener('click',async()=>{
    await target.requestFullscreen();
   }
  }catch(err){
-  console.warn('Fullscreen request failed:',err);
   $('hmPortText').textContent=err&&err.message?err.message:'Fullscreen could not be enabled. Check browser permissions.';
  }
 });
 document.addEventListener('fullscreenchange',syncFullscreenButton);
-document.addEventListener('fullscreenerror',()=>{$('hmPortText').textContent='Fullscreen is unavailable in this browser or page context.'});
 syncFullscreenButton();
+
+/* ---------- Buttons ---------- */
 $('hmConnect').addEventListener('click',connect);
 $('hmDisconnect').addEventListener('click',disconnect);
 $('hmAudio').addEventListener('click',async()=>{
@@ -415,23 +403,27 @@ $('hmAudio').addEventListener('click',async()=>{
  if(!AC){$('hmAudio').textContent='BROWSER AUDIO UNSUPPORTED';return}
  if(!audioContext)audioContext=new AC();
  if(audioContext.state==='suspended')await audioContext.resume();
- $('hmAudio').textContent=audioContext.state==='running'?'BROWSER AUDIO ENABLED':'BROWSER AUDIO BLOCKED';
- $('hmAudio').classList.toggle('primary',audioContext.state==='running');
- syncOptionalBrowserTone();updateIndicators();
+ const ok=audioContext.state==='running';
+ $('hmAudio').textContent=ok?'ALERT SOUND ENABLED':'ALERT SOUND BLOCKED — click again';
+ $('hmAudio').classList.toggle('primary',ok);
+ syncBrowserTone();updateIndicators();
 });
 $('hmReset').addEventListener('click',()=>{
- if(!confirm('Reset the Arduino classroom timer and silence the physical alarm?'))return;
+ if(!confirm('Reset the classroom timer and silence the alert?'))return;
+ resetTimerState();
  sendCommand('RESET');
+ updateIndicators();
 });
 $('hmSilence').addEventListener('click',()=>{
- // This acknowledges/mutes the physical alarm only if the firmware supports SILENCE.
+ endAlert();highSeconds=0;noiseState=false;belowSince=null;
  sendCommand('SILENCE');
+ updateIndicators();
 });
 $('hmCalibrate').addEventListener('click',()=>{
  if(!port)return;
  calSamples=[];calibrating=true;$('hmCalibrate').disabled=true;
  sendCommand('CAL');
- $('hmPortText').textContent='Calibrating microphone baseline on Arduino — keep the room quiet…';
+ $('hmPortText').textContent='Calibrating microphone baseline — keep the room quiet…';
  setTimeout(()=>{
   calibrating=false;
   if(calSamples.length){
@@ -459,16 +451,16 @@ $('hmMode').addEventListener('change',async()=>{
  if(mode==='WEB')await sendCommand('TH,'+threshold());
  $('hmModeLabel').textContent=mode==='WEB'?'WEBSITE CONTROL · PENDING':'ARDUINO FIXED · PENDING';
 });
+
+/* ---------- Oscilloscope ---------- */
 function draw(){
  if(!ctx)return;
  const w=canvas.clientWidth,hc=canvas.clientHeight;
  if(!w||!hc)return;
  ctx.clearRect(0,0,w,hc);
- // Oscilloscope plot area leaves room for calibrated ADC labels.
  const left=48,right=12,top=18,bottom=25,pw=Math.max(1,w-left-right),ph=Math.max(1,hc-top-bottom);
  const yFor=v=>top+ph-(Math.max(0,Math.min(1023,v))/1023)*ph;
  const xFor=i=>left+(i/(hist.length-1))*pw;
- // Fine divisions (five subdivisions per major division).
  ctx.lineWidth=1;
  for(let i=0;i<=50;i++){
   const x=left+(i/50)*pw;ctx.beginPath();ctx.strokeStyle=i%5===0?'#28513f':'#10271e';ctx.moveTo(x,top);ctx.lineTo(x,top+ph);ctx.stroke();
@@ -476,28 +468,23 @@ function draw(){
  for(let i=0;i<=40;i++){
   const y=top+(i/40)*ph;ctx.beginPath();ctx.strokeStyle=i%5===0?'#28513f':'#10271e';ctx.moveTo(left,y);ctx.lineTo(left+pw,y);ctx.stroke();
  }
- // ADC axis labels and time divisions.
  ctx.fillStyle='#83a995';ctx.font='9px monospace';ctx.textAlign='right';ctx.textBaseline='middle';
  [1023,768,512,256,0].forEach(v=>ctx.fillText(String(v),left-7,yFor(v)));
  ctx.textAlign='center';ctx.textBaseline='top';
  for(let i=0;i<=10;i+=2)ctx.fillText(String(i),left+(i/10)*pw,top+ph+5);
- // Center reference line makes the ADC mid-scale easy to read.
  ctx.strokeStyle='#47735d';ctx.setLineDash([2,5]);ctx.beginPath();ctx.moveTo(left,yFor(512));ctx.lineTo(left+pw,yFor(512));ctx.stroke();ctx.setLineDash([]);
- // Arduino threshold / trigger reference, in the same ADC coordinate system.
  if(boardMode==='WEB'||boardMode==='FIXED'){
   const ty=yFor(displayedThreshold());
   ctx.save();ctx.strokeStyle='#ffd34d';ctx.lineWidth=1.5;ctx.setLineDash([7,5]);ctx.beginPath();ctx.moveTo(left,ty);ctx.lineTo(left+pw,ty);ctx.stroke();ctx.setLineDash([]);
   ctx.fillStyle='#ffe19a';ctx.font='9px monospace';ctx.textAlign='left';ctx.textBaseline='bottom';
   ctx.fillText('TRIG '+displayedThreshold()+' ADC',left+5,Math.max(top+10,ty-3));ctx.restore();
  }
- // Actual received samples: glow pass followed by a sharp phosphor trace.
  ctx.save();ctx.beginPath();hist.forEach((v,i)=>{const x=xFor(i),y=yFor(v);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)});
  ctx.lineJoin='round';ctx.lineCap='round';ctx.strokeStyle='#3fffc1';ctx.lineWidth=6;ctx.shadowColor='#36ffc0';ctx.shadowBlur=12;ctx.stroke();
  ctx.shadowBlur=0;ctx.strokeStyle='#baffdf';ctx.lineWidth=1.7;ctx.stroke();
- // Bright live-sample phosphor dot.
  const lastX=xFor(hist.length-1),lastY=yFor(hist[hist.length-1]);ctx.fillStyle='#d5ffea';ctx.shadowColor='#45ffc5';ctx.shadowBlur=10;ctx.beginPath();ctx.arc(lastX,lastY,2.6,0,Math.PI*2);ctx.fill();ctx.restore();
  $('hmScopeReadout').textContent='ADC '+raw+' · LIVE';
- }
+}
 if(!supported)setConnection(false,'SERIAL ACCESS UNAVAILABLE','USB Serial requires desktop Chrome/Edge over HTTPS or localhost.');
 $('hmSensitivityValue').textContent=fullScale()+' ADC counts';
 $('hmThresholdValue').textContent=threshold()+' ADC';
