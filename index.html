@@ -116,6 +116,7 @@ body{margin:0;background:#030405;color:var(--hm-text);font-family:Arial,Helvetic
 <button class="hm-btn" id="hmDisconnect" disabled>DISCONNECT</button>
 <button class="hm-btn" id="hmAudio">ENABLE ALERT SOUND</button>
 <button class="hm-btn" id="hmReset">RESET MONITOR</button>
+<button class="hm-btn" id="hmFullscreen" type="button" aria-label="Enter fullscreen" aria-pressed="false">ENTER FULLSCREEN</button>
 </div>
 <div class="hm-connection" id="hmConnection"><i></i><b id="hmConnectionText">NOT CONNECTED</b><span id="hmPortText">Waiting for USB Serial device</span></div>
 
@@ -383,6 +384,29 @@ async function disconnect(){
  else setConnection(false,'DISCONNECTED','USB serial port closed. Arduino alarm logic is not reset.');
  updateIndicators();
 }
+const fullscreenButton=$('hmFullscreen');
+function syncFullscreenButton(){
+ const active=!!document.fullscreenElement;
+ fullscreenButton.textContent=active?'EXIT FULLSCREEN':'ENTER FULLSCREEN';
+ fullscreenButton.setAttribute('aria-label',active?'Exit fullscreen':'Enter fullscreen');
+ fullscreenButton.setAttribute('aria-pressed',String(active));
+}
+fullscreenButton.addEventListener('click',async()=>{
+ try{
+  if(document.fullscreenElement)await document.exitFullscreen();
+  else{
+   const target=document.documentElement;
+   if(!target.requestFullscreen)throw new Error('Fullscreen is not supported by this browser.');
+   await target.requestFullscreen();
+  }
+ }catch(err){
+  console.warn('Fullscreen request failed:',err);
+  $('hmPortText').textContent=err&&err.message?err.message:'Fullscreen could not be enabled. Check browser permissions.';
+ }
+});
+document.addEventListener('fullscreenchange',syncFullscreenButton);
+document.addEventListener('fullscreenerror',()=>{$('hmPortText').textContent='Fullscreen is unavailable in this browser or page context.'});
+syncFullscreenButton();
 $('hmConnect').addEventListener('click',connect);
 $('hmDisconnect').addEventListener('click',disconnect);
 $('hmAudio').addEventListener('click',async()=>{
