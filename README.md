@@ -56,6 +56,16 @@ Do not connect a high-current buzzer directly to an UNO GPIO pin. Check the actu
 
 Serial baud rate: **115200**.
 
+## Microphone calibration and threshold
+
+1. Connect the Arduino and place the microphone in the room where it will be used.
+2. Keep the room quiet and press **CALIBRATE QUIET ROOM** on the dashboard.
+3. Wait about 2–3 seconds for `ACK,CAL,COMPLETE`.
+4. The firmware measures the actual microphone baseline and triggers when the filtered peak-to-peak signal rises above that baseline by the selected margin.
+5. The default margin is **20 ADC counts**. Adjust the **NOISE MARGIN ABOVE QUIET BASELINE** slider if needed. Smaller margins are more sensitive; larger margins ignore more background noise.
+
+The calibration button sends `CAL` to the UNO. The dashboard's display calibration is separate and does not change the physical detection threshold. Calibration must be performed in a genuinely quiet room, with the microphone in its final position.
+
 ## Serial protocol
 
 | Direction | Message | Purpose |
@@ -63,11 +73,14 @@ Serial baud rate: **115200**.
 | UNO → browser | `SCI,<value>` | Filtered microphone ADC reading |
 | UNO → browser | `STATE,0/1` | Threshold state |
 | UNO → browser | `TIMER,<seconds>` | Board-owned noisy timer |
-| UNO → browser | `ALARM,0/1` | Physical alarm state |\n| UNO → browser | `BUZZER,0/1` | Actual buzzer output / auto-mute state |
-| UNO → browser | `CFG,<mode>,<threshold>` | Active firmware configuration |
+| UNO → browser | `ALARM,0/1` | Physical alarm state |
+| UNO → browser | `BUZZER,0/1` | Actual buzzer output / auto-mute state |
+| UNO → browser | `CFG,<mode>,<margin>` | Active firmware mode and ADC margin |
+| UNO → browser | `BASE,<value>` | Measured quiet-room baseline in ADC counts |
 | UNO → browser | `ACK,<command>,<value>` | Command acknowledgement |
 | Browser → UNO | `MODE,WEB/FIXED` | Threshold source |
-| Browser → UNO | `TH,<value>` | Website threshold |
+| Browser → UNO | `TH,<value>` | Website noise margin above baseline (1–200 ADC) |
+| Browser → UNO | `CAL` | Measure a new quiet-room microphone baseline |
 | Browser → UNO | `RESET` / `SILENCE` | Operator controls |
 
 ## Alarm behavior
