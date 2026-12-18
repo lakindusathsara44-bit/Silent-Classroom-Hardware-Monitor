@@ -56,6 +56,10 @@ Do not connect a high-current buzzer directly to an UNO GPIO pin. Check the actu
 
 Serial baud rate: **115200**.
 
+## Optional Python USB bridge
+
+Python is **not required** for the normal hosted dashboard. Desktop Chrome or Edge can connect to the Arduino directly using Web Serial. The optional Python HTTP/SSE bridge has been separated into [`python-bridge/`](python-bridge/); use its README only if you specifically need that alternative local connection method.
+
 ## Microphone calibration and threshold
 
 1. Connect the Arduino and place the microphone in the room where it will be used.
