@@ -31,7 +31,7 @@ import serial
 from serial.tools import list_ports
 
 HERE = pathlib.Path(__file__).resolve().parent
-PAGE = (HERE / "index.html").read_bytes()
+PAGE = (HERE.parent / "index.html").read_bytes()
 SHIM = (HERE / "webserial_shim.js").read_bytes()
 ARDUINO_VIDS = {0x2341, 0x1A86}  # Arduino, and CH340 clone boards
 
