@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://lakindusathsara44-bit.github.io/Silent-Classroom-Hardware-Monitor/sitemap.xml
