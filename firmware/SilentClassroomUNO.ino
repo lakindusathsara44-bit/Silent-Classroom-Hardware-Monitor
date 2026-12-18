@@ -37,8 +37,9 @@ const unsigned int SAMPLE_COUNT = 180;    // ADC samples per measurement window.
 const unsigned int SAMPLE_GAP_US = 60;    // Delay between successive analog readings.
 const float ATTACK_TIME_MS = 70.0;        // Filter responds quickly when noise increases.
 const float RELEASE_TIME_MS = 650.0;      // Filter decays more slowly when noise decreases.
-const int FIXED_THRESHOLD = 50;           // Firmware threshold in FIXED mode.
-const int HYSTERESIS = 6;                 // Prevents rapid state switching near threshold.
+const int FIXED_THRESHOLD = 20;           // ADC margin above the measured quiet-room baseline.
+const int HYSTERESIS = 6;
+const byte CALIBRATION_SAMPLE_COUNT = 80;  // About 2-3 seconds of quiet-room samples.                 // Prevents rapid state switching near threshold.
 const unsigned long SILENCE_GRACE_MS = 1500UL; // Quiet must persist this long to reset episode.
 const unsigned long QUALIFY_MS = 300000UL;     // Five minutes of sustained noisy episode.
 const unsigned long BUZZER_MAX_MS = 300000UL;  // Buzzer auto-off after five minutes.
@@ -47,7 +48,13 @@ float filteredLevel = 0.0;
 bool filterInitialized = false;
 unsigned long previousSampleTime = 0;
 bool webMode = false;
-int websiteThreshold = 50;
+int websiteThreshold = 20;                // WEB-mode ADC margin above the quiet baseline.
+float noiseFloor = 0.0f;
+bool baselineInitialized = false;
+bool calibrating = false;
+unsigned int calibrationCount = 0;
+unsigned long calibrationSum = 0;
+unsigned long lastBaselineReportMs = 0;
 bool noiseDetected = false;
 bool episodeActive = false;
 bool alarmLatched = false;
@@ -65,9 +72,15 @@ unsigned long noisyAccumulatedMs = 0;
 char commandBuffer[32];
 byte commandIndex = 0;
 
-int activeThreshold() {
-  // MODE selection determines which threshold is authoritative.
+int activeMargin() {
+  // TH is a margin above the quiet-room baseline, not an absolute microphone ADC value.
   return webMode ? websiteThreshold : FIXED_THRESHOLD;
+}
+
+int activeThreshold() {
+  // Convert the selected margin into the effective ADC trigger level.
+  const int threshold = (int)(noiseFloor + activeMargin() + 0.5f);
+  return constrain(threshold, 1, 1023);
 }
 
 void setOutputs(bool warning, bool alarm, bool normal) {
@@ -87,7 +100,7 @@ void sendConfiguration() {
   // BOARD -> WEBSITE: tell dashboard the actual mode and effective ADC threshold.
   Serial.print(F("CFG,"));
   Serial.print(webMode ? F("WEB,") : F("FIXED,"));
-  Serial.println(activeThreshold());
+  Serial.println(activeMargin());
 }
 
 void sendBuzzerState(bool force = false) {
@@ -156,16 +169,23 @@ void processCommand(char* command) {
     noiseDetected = false;
     acknowledge("MODE", "WEB");
     sendConfiguration();
+  } else if (strcmp(command, "CAL") == 0) {
+    // CAL starts a quiet-room baseline measurement on the actual microphone.
+    resetEpisode();
+    calibrating = true;
+    calibrationCount = 0;
+    calibrationSum = 0;
+    acknowledge("CAL", "STARTED_KEEP_QUIET");
   } else if (strncmp(command, "TH,", 3) == 0) {
     const int value = atoi(command + 3);
-    if (value >= 1 && value <= 1023) {
+    if (value >= 1 && value <= 200) {
       websiteThreshold = value;
       char valueText[8];
       itoa(websiteThreshold, valueText, 10);
       acknowledge("TH", valueText);
       sendConfiguration();
     } else {
-      acknowledge("ERROR", "TH_RANGE_1_TO_1023");
+      acknowledge("ERROR", "TH_RANGE_1_TO_200");
     }
   } else if (strcmp(command, "RESET") == 0) {
     resetEpisode();
@@ -261,12 +281,39 @@ void loop() {
     filteredLevel += ((float)peakToPeak - filteredLevel) * alpha;
   }
 
-  // Apply threshold and hysteresis to prevent noisy state flicker.
-  const int threshold = activeThreshold();
-  if (!noiseDetected && filteredLevel >= threshold) {
-    noiseDetected = true;
-  } else if (noiseDetected && filteredLevel < (threshold - HYSTERESIS)) {
+  // Establish a startup baseline, then slowly follow quiet-room drift only while quiet.
+  if (!baselineInitialized) {
+    noiseFloor = filteredLevel;
+    baselineInitialized = true;
+  } else if (!calibrating && !noiseDetected && !episodeActive) {
+    // Very slow adaptation avoids teaching sustained classroom noise as the new baseline.
+    noiseFloor += (filteredLevel - noiseFloor) * 0.002f;
+  }
+
+  // CAL samples the actual microphone in a quiet room; detection is paused until complete.
+  if (calibrating) {
+    calibrationSum += (unsigned long)(filteredLevel + 0.5f);
+    calibrationCount++;
     noiseDetected = false;
+    if (calibrationCount >= CALIBRATION_SAMPLE_COUNT) {
+      noiseFloor = (float)calibrationSum / (float)calibrationCount;
+      baselineInitialized = true;
+      calibrating = false;
+      Serial.print(F("BASE,"));
+      Serial.println((int)(noiseFloor + 0.5f));
+      acknowledge("CAL", "COMPLETE");
+      sendConfiguration();
+    }
+  }
+
+  // Apply baseline-relative threshold and hysteresis to prevent state flicker.
+  const int threshold = activeThreshold();
+  if (!calibrating) {
+    if (!noiseDetected && filteredLevel >= threshold) {
+      noiseDetected = true;
+    } else if (noiseDetected && filteredLevel < max(0, threshold - HYSTERESIS)) {
+      noiseDetected = false;
+    }
   }
 
   // Start/refresh the noisy episode when sound is above threshold.
@@ -308,6 +355,11 @@ void loop() {
     Serial.print(F("STATE,"));
     Serial.println(noiseDetected ? 1 : 0);
     lastTelemetryMs = now;
+  }
+  if (now - lastBaselineReportMs >= 500UL) {
+    Serial.print(F("BASE,"));
+    Serial.println((int)(noiseFloor + 0.5f));
+    lastBaselineReportMs = now;
   }
 
   // BOARD -> WEBSITE timer telemetry once per second, independent of browser clock.
