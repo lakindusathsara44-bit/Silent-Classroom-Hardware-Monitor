@@ -73,11 +73,13 @@ The calibration button sends `CAL` to the UNO. The dashboard's display calibrati
 | UNO → browser | `SCI,<value>` | Filtered microphone ADC reading |
 | UNO → browser | `STATE,0/1` | Threshold state |
 | UNO → browser | `TIMER,<seconds>` | Board-owned noisy timer |
-| UNO → browser | `ALARM,0/1` | Physical alarm state |\n| UNO → browser | `BUZZER,0/1` | Actual buzzer output / auto-mute state |
+| UNO → browser | `ALARM,0/1` | Physical alarm state |
+| UNO → browser | `BUZZER,0/1` | Actual buzzer output / auto-mute state |
 | UNO → browser | `CFG,<mode>,<threshold>` | Active firmware configuration |
 | UNO → browser | `ACK,<command>,<value>` | Command acknowledgement |
 | Browser → UNO | `MODE,WEB/FIXED` | Threshold source |
-| Browser → UNO | `TH,<value>` | Website noise margin above baseline (1–200 ADC) |\n| Browser → UNO | `CAL` | Measure a new quiet-room microphone baseline |
+| Browser → UNO | `TH,<value>` | Website noise margin above baseline (1–200 ADC) |
+| Browser → UNO | `CAL` | Measure a new quiet-room microphone baseline |
 | Browser → UNO | `RESET` / `SILENCE` | Operator controls |
 
 ## Alarm behavior
